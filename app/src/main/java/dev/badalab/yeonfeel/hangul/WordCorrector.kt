@@ -82,8 +82,6 @@ class WordCorrector {
         loaded = words to buckets
     }
 
-    val isReady: Boolean get() = loaded != null
-
     /**
      * 사전에 없는 어절이면 가장 그럴듯한 교정 후보를 돌려준다.
      * 편집 비용이 [ACCEPT_COST]를 넘거나 사전에 이미 있으면 null.

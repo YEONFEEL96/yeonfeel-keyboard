@@ -1,7 +1,6 @@
 package dev.badalab.yeonfeel.hangul
 
 import dev.badalab.yeonfeel.hangul.HangulTables.JONG_COMBINE
-import dev.badalab.yeonfeel.hangul.HangulTables.JUNG_LIST
 import dev.badalab.yeonfeel.hangul.HangulTables.VOWEL_COMBINE
 import dev.badalab.yeonfeel.hangul.HangulTables.canBeJong
 
@@ -254,8 +253,6 @@ class HangulComposer : KoreanComposer {
             'ㅅ' to 'ㅆ',
             'ㅈ' to 'ㅉ',
         )
-
-        fun isVowel(jamo: Char): Boolean = HangulTables.isVowel(jamo)
 
         fun isHangulJamo(ch: Char): Boolean = ch in 'ㄱ'..'ㅣ'
     }

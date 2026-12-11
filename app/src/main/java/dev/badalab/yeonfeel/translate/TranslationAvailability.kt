@@ -24,9 +24,6 @@ enum class Availability {
     /** 이 기기(또는 OS 버전)에서는 엔진을 쓸 수 없다. */
     UNAVAILABLE,
 
-    /** 엔진을 제공하는 애드온 앱(ML Kit)이 설치돼 있지 않다. */
-    ADDON_NOT_INSTALLED,
-
     /** 확인할 수 없다 (상태 조회를 지원하지 않는 엔진, 조회 실패·시간 초과). */
     UNKNOWN,
     ;
@@ -61,7 +58,6 @@ enum class Availability {
          */
         fun fromFailure(reason: TranslationResult.Reason): Availability = when (reason) {
             TranslationResult.Reason.ENGINE_UNAVAILABLE -> UNAVAILABLE
-            TranslationResult.Reason.ADDON_NOT_INSTALLED -> ADDON_NOT_INSTALLED
             TranslationResult.Reason.LANGUAGE_UNSUPPORTED -> LANGUAGE_UNSUPPORTED
             TranslationResult.Reason.NEEDS_DOWNLOAD,
             TranslationResult.Reason.NEEDS_WIFI,

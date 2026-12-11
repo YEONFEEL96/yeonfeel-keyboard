@@ -48,10 +48,6 @@ class AvailabilityTest {
     fun `쓸 수 없음이 확실한 실패만 상태로 옮긴다`() {
         assertEquals(Availability.UNAVAILABLE, Availability.fromFailure(TranslationResult.Reason.ENGINE_UNAVAILABLE))
         assertEquals(
-            Availability.ADDON_NOT_INSTALLED,
-            Availability.fromFailure(TranslationResult.Reason.ADDON_NOT_INSTALLED),
-        )
-        assertEquals(
             Availability.LANGUAGE_UNSUPPORTED,
             Availability.fromFailure(TranslationResult.Reason.LANGUAGE_UNSUPPORTED),
         )

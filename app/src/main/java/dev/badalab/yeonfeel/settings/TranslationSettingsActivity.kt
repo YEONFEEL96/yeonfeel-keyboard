@@ -423,7 +423,6 @@ internal fun engineStatus(
         Availability.DOWNLOADING -> EngineStatus.DOWNLOADING
         Availability.LANGUAGE_UNSUPPORTED -> EngineStatus.LANGUAGE_UNSUPPORTED
         Availability.UNAVAILABLE -> EngineStatus.NOT_ON_THIS_PHONE
-        Availability.ADDON_NOT_INSTALLED -> EngineStatus.ADDON_NOT_INSTALLED
         Availability.UNKNOWN -> EngineStatus.UNKNOWN
     }
 }
