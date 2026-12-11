@@ -102,7 +102,7 @@ class HighContrastSettingsActivity : Activity() {
     }
 
     private fun buildStyleTile(ui: SettingComponents, style: HighContrastStyle, label: String): View {
-        val theme = KeyboardTheme.of(SettingComponents.resolveDark(this, settings.themeMode),highContrast = true, style = style)
+        val theme = KeyboardTheme.of(SettingComponents.resolveDark(this, settings.themeMode), highContrast = true, style = style)
         val selected = settings.highContrastStyle == style
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
