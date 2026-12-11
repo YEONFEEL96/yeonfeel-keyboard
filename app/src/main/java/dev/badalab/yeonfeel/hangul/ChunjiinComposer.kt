@@ -11,7 +11,7 @@ import dev.badalab.yeonfeel.hangul.HangulTables.canBeJong
  *   [multiTapTimeoutMs] 안에 같은 키를 다시 눌렀는지로 한다.
  * - 받침 뒤 모음 입력 시 도깨비불(받침 이동)은 두벌식과 동일하다.
  */
-class ChunjiinComposer : KoreanComposer {
+class ChunjiinComposer : SyllableComposer() {
 
     var multiTapTimeoutMs: Long = 600L
 
@@ -23,9 +23,7 @@ class ChunjiinComposer : KoreanComposer {
         if (currentVowel() == 'ㅚ') jungTokens = "ㆍㅡㅣㆍㅣ"
     }
 
-    private var cho: Char? = null
     private var jungTokens: String = "" // ㅣㆍㅡ 토큰 열
-    private var jong: String = "" // 호환 자모 1~2타
 
     // 보류 글자: 새 자음이 연타로 겹받침 후보(ㅎ 등)가 될 수 있으면 앞 글자를
     // 확정하지 않고 띄워 둔다 (않·삶·핥 — 다음 입력에서 합치거나 함께 확정).
@@ -36,15 +34,8 @@ class ChunjiinComposer : KoreanComposer {
     private fun heldComposed(): String {
         val c = heldCho ?: return ""
         val vowel = VOWEL_MAP[heldJung] ?: return c.toString()
-        val jongChar = when (heldJong2()) {
-            0 -> null
-            1 -> heldJong[0]
-            else -> JONG_COMBINE.getValue(heldJong[0] to heldJong[1])
-        }
-        return HangulTables.syllable(c, vowel, jongChar).toString()
+        return HangulTables.syllable(c, vowel, HangulTables.jongChar(heldJong)).toString()
     }
-
-    private fun heldJong2(): Int = heldJong.length
 
     private fun clearHeld() {
         heldCho = null
@@ -216,15 +207,7 @@ class ChunjiinComposer : KoreanComposer {
 
     private fun inputVowelTokenInner(token: Char): HangulComposer.Result {
         // 받침 있는 상태에서 모음 시작 → 도깨비불
-        if (jong.isNotEmpty()) {
-            val moving = jong.last()
-            jong = jong.dropLast(1)
-            val committed = composed()
-            reset()
-            cho = moving
-            jungTokens = token.toString()
-            return HangulComposer.Result(committed, composed())
-        }
+        if (jong.isNotEmpty()) return moveFinalToNextSyllable { jungTokens = token.toString() }
         if (jungTokens.isEmpty()) {
             jungTokens = token.toString()
             return HangulComposer.Result("", composed())
@@ -286,7 +269,7 @@ class ChunjiinComposer : KoreanComposer {
 
     private fun currentVowel(): Char? = VOWEL_MAP[jungTokens]
 
-    private fun composed(): String {
+    override fun composed(): String {
         val c = cho
         if (c == null && jungTokens.isEmpty()) return ""
         if (jungTokens.isEmpty()) return c.toString()
@@ -294,12 +277,6 @@ class ChunjiinComposer : KoreanComposer {
             ?: return (c?.toString() ?: "") + jungTokens // ㆍ 중간 상태는 그대로 보여준다
         if (c == null) return vowel.toString()
         return HangulTables.syllable(c, vowel, jongChar()).toString()
-    }
-
-    private fun jongChar(): Char? = when (jong.length) {
-        0 -> null
-        1 -> jong[0]
-        else -> JONG_COMBINE.getValue(jong[0] to jong[1])
     }
 
     private fun nextInGroup(group: String, current: Char, valid: (Char) -> Boolean): Char {

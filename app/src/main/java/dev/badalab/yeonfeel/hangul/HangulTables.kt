@@ -39,6 +39,13 @@ internal object HangulTables {
         ('ㅂ' to 'ㅅ') to 'ㅄ',
     )
 
+    /** 받침 1~2타를 종성 글자 하나로 (겹받침은 [JONG_COMBINE]으로 합친다). 받침이 없으면 null. */
+    fun jongChar(jong: String): Char? = when (jong.length) {
+        0 -> null
+        1 -> jong[0]
+        else -> JONG_COMBINE.getValue(jong[0] to jong[1])
+    }
+
     fun isVowel(jamo: Char): Boolean = jamo in 'ㅏ'..'ㅣ'
 
     fun canBeJong(c: Char): Boolean = JONG_LIST.indexOf(c) >= 0

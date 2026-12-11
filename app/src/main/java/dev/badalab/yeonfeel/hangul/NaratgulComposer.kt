@@ -11,13 +11,11 @@ import dev.badalab.yeonfeel.hangul.HangulTables.canBeJong
  * - ㅏㅓ·ㅗㅜ 키는 같은 키 연타로 토글한다.
  * - 받침 뒤 모음 입력 시 도깨비불은 두벌식과 동일하다.
  */
-class NaratgulComposer : KoreanComposer {
+class NaratgulComposer : SyllableComposer() {
 
     var multiTapTimeoutMs: Long = 600L
 
-    private var cho: Char? = null
     private var jung: Char? = null // 표시 모음 하나로 관리 (조합 결과 포함)
-    private var jong: String = ""
 
     private var lastKey: Char? = null
     private var lastTime: Long = 0
@@ -115,14 +113,10 @@ class NaratgulComposer : KoreanComposer {
         val v = key
         // 받침 있는 상태 → 도깨비불
         if (jong.isNotEmpty()) {
-            val moving = jong.last()
-            jong = jong.dropLast(1)
-            val committed = composed()
-            reset()
-            cho = moving
-            jung = v
-            lastInputSlot = Slot.JUNG
-            return HangulComposer.Result(committed, composed())
+            return moveFinalToNextSyllable {
+                jung = v
+                lastInputSlot = Slot.JUNG
+            }
         }
         return when {
             jung == null -> {
@@ -170,7 +164,7 @@ class NaratgulComposer : KoreanComposer {
         lastInputSlot = Slot.NONE
     }
 
-    private fun composed(): String {
+    override fun composed(): String {
         val c = cho
         val v = jung
         return when {
@@ -179,12 +173,6 @@ class NaratgulComposer : KoreanComposer {
             c == null -> v.toString()
             else -> HangulTables.syllable(c, v, jongChar()).toString()
         }
-    }
-
-    private fun jongChar(): Char? = when (jong.length) {
-        0 -> null
-        1 -> jong[0]
-        else -> JONG_COMBINE.getValue(jong[0] to jong[1])
     }
 
     companion object {
