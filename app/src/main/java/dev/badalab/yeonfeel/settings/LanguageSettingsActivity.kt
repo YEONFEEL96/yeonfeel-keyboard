@@ -49,7 +49,7 @@ class LanguageSettingsActivity : Activity() {
             ),
             ui.switchNavRow(
                 label = getString(R.string.subtype_english),
-                subLabel = getString(R.string.english_layout_qwerty),
+                subLabel = englishLayoutName(),
                 checked = settings.englishEnabled,
                 onToggle = { checked, view ->
                     if (!checked && !settings.koreanEnabled) {
@@ -106,6 +106,13 @@ class LanguageSettingsActivity : Activity() {
             KoreanLayoutType.CHUNJIIN -> R.string.korean_layout_name_chunjiin
             KoreanLayoutType.NARATGUL -> R.string.korean_layout_name_naratgul
             KoreanLayoutType.NARATGUL_CENTER -> R.string.korean_layout_name_naratgul_center
+        },
+    )
+
+    private fun englishLayoutName(): String = getString(
+        when (settings.englishLayout) {
+            EnglishLayoutType.QWERTY -> R.string.english_layout_qwerty
+            EnglishLayoutType.DVORAK -> R.string.english_layout_dvorak
         },
     )
 }
