@@ -85,7 +85,7 @@ class TranslateService : Service() {
         handler.postAtTime(
             { finish(TranslateResponse.Failure(FailureCode.ERROR, "timeout")) },
             token,
-            SystemClock.uptimeMillis() + REQUEST_TIMEOUT_MS,
+            SystemClock.uptimeMillis() + TranslateProtocol.REQUEST_TIMEOUT_MS,
         )
         translator.translate(request.text, request.source, request.target, request.allowMeteredDownload, finish)
     }
@@ -104,8 +104,5 @@ class TranslateService : Service() {
 
     private companion object {
         const val MAX_IN_FLIGHT = 16
-
-        /** 키보드의 요청 제한 시간(30초)과 같게 잡는다. */
-        const val REQUEST_TIMEOUT_MS = 30_000L
     }
 }

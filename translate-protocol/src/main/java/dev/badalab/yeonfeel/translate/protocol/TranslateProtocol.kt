@@ -23,6 +23,12 @@ object TranslateProtocol {
     const val ADDON_PACKAGE = "dev.badalab.yeonfeel.translate.mlkit"
     const val SERVICE_CLASS = "dev.badalab.yeonfeel.translate.mlkit.TranslateService"
 
+    /**
+     * 요청 하나의 제한 시간. 키보드는 이 시간 안에 답이 없으면 요청을 끝내고, 애드온도 이 시간이 지나면
+     * 자리를 비우고 "timeout"으로 답한다.
+     */
+    const val REQUEST_TIMEOUT_MS = 30_000L
+
     const val MSG_TRANSLATE = 1
     const val MSG_RESULT = 2
 

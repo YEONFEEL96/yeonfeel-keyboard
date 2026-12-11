@@ -2,6 +2,7 @@ package dev.badalab.yeonfeel.translate
 
 import android.content.Context
 import android.os.Build
+import dev.badalab.yeonfeel.translate.protocol.TranslateProtocol
 import java.util.Locale
 
 /**
@@ -157,10 +158,10 @@ interface TranslationBackend {
             // 애드온 앱에 바인드해 번역한다. 애드온이 없으면 '애드온 없음'으로 답하고,
             // 애드온이 멈춰 답이 오지 않아도 [TimeoutBackend]가 콜백을 한 번 보장한다.
             TranslationEngine.MLKIT ->
-                TimeoutBackend(AddonTranslationBackend(context, allowMeteredDownload), LIBRARY_TIMEOUT_MS)
+                TimeoutBackend(AddonTranslationBackend(context, allowMeteredDownload), TranslateProtocol.REQUEST_TIMEOUT_MS)
             TranslationEngine.GEMINI_NANO ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    TimeoutBackend(GeminiNanoTranslationBackend(context), LIBRARY_TIMEOUT_MS)
+                    TimeoutBackend(GeminiNanoTranslationBackend(context), GEMINI_TIMEOUT_MS)
                 } else {
                     UnavailableBackend()
                 }
@@ -168,8 +169,8 @@ interface TranslationBackend {
     }
 }
 
-/** 라이브러리 엔진의 요청당 제한 시간. 온디바이스 LLM의 첫 추론(워밍업 포함)도 들어오도록 넉넉히 잡는다. */
-internal const val LIBRARY_TIMEOUT_MS = 30_000L
+/** Gemini Nano의 요청당 제한 시간. 온디바이스 LLM의 첫 추론(워밍업 포함)도 들어오도록 넉넉히 잡는다. */
+internal const val GEMINI_TIMEOUT_MS = 30_000L
 
 /**
  * 제한 시간 안에 결과가 없으면 [TranslationResult.Reason.ERROR]("timeout")로 끝낸다.
@@ -180,6 +181,7 @@ internal class TimeoutBackend(
     private val timeoutMs: Long,
 ) : TranslationBackend {
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val clock = HandlerTimeoutClock(handler)
     private var closed = false
 
     override fun translate(
@@ -189,21 +191,8 @@ internal class TimeoutBackend(
         callback: (TranslationResult) -> Unit,
     ) {
         if (closed) return
-        var done = false
-        val token = Any()
-        val finish = { result: TranslationResult ->
-            if (!done && !closed) {
-                done = true
-                handler.removeCallbacksAndMessages(token)
-                callback(result)
-            }
-        }
-        handler.postAtTime(
-            { finish(TranslationResult.Failure(TranslationResult.Reason.ERROR, "timeout")) },
-            token,
-            android.os.SystemClock.uptimeMillis() + timeoutMs,
-        )
-        inner.translate(text, source, target, finish)
+        val timeout = TranslationResult.Failure(TranslationResult.Reason.ERROR, "timeout")
+        inner.translate(text, source, target, OnceWithTimeout(clock, timeoutMs, timeout, { closed }, callback))
     }
 
     /** 상태 조회도 같은 제한 시간을 건다. 시간 안에 답이 없으면 [Availability.UNKNOWN]. */
@@ -213,21 +202,8 @@ internal class TimeoutBackend(
         callback: (Availability) -> Unit,
     ) {
         if (closed) return
-        var done = false
-        val token = Any()
-        val finish = { availability: Availability ->
-            if (!done && !closed) {
-                done = true
-                handler.removeCallbacksAndMessages(token)
-                callback(availability)
-            }
-        }
-        handler.postAtTime(
-            { finish(Availability.UNKNOWN) },
-            token,
-            android.os.SystemClock.uptimeMillis() + timeoutMs,
-        )
-        inner.checkAvailability(source, target, finish)
+        val once = OnceWithTimeout(clock, timeoutMs, Availability.UNKNOWN, { closed }, callback)
+        inner.checkAvailability(source, target, once)
     }
 
     override fun close() {

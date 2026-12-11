@@ -31,6 +31,7 @@ internal class SystemTranslationBackend(context: Context) : TranslationBackend {
 
     private val manager: TranslationManager? = context.getSystemService(TranslationManager::class.java)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val timeouts = HandlerTimeoutClock(mainHandler)
     private val mainExecutor = context.mainExecutor
 
     // 지원 언어 조회는 바인더 동기 호출(최대 수 초)이라 작업 스레드에서 한다.
@@ -53,7 +54,8 @@ internal class SystemTranslationBackend(context: Context) : TranslationBackend {
         if (source == target) return callback(TranslationResult.Success(text))
         val manager = manager ?: return callback(failure(TranslationResult.Reason.ENGINE_UNAVAILABLE))
         // 제한 시간은 조회·생성·번역 전체에 건다.
-        val once = OnceCallback(callback)
+        val timeout = failure(TranslationResult.Reason.ERROR, "timeout")
+        val once = OnceWithTimeout<TranslationResult>(timeouts, TIMEOUT_MS, timeout, { closed }, callback)
         val pair = source to target
         val current = translator
         if (current != null && !current.isDestroyed && translatorPair == pair) {
@@ -94,16 +96,7 @@ internal class SystemTranslationBackend(context: Context) : TranslationBackend {
         if (source == target) return callback(Availability.READY)
         val manager = manager ?: return callback(Availability.UNAVAILABLE)
         // 서비스가 느려도 번역과 같은 제한 시간 안에 답한다 — 늦게 온 조회 결과는 버린다.
-        var done = false
-        val token = Any()
-        val finish = { availability: Availability ->
-            if (!done && !closed) {
-                done = true
-                mainHandler.removeCallbacksAndMessages(token)
-                callback(availability)
-            }
-        }
-        mainHandler.postAtTime({ finish(Availability.UNKNOWN) }, token, SystemClock.uptimeMillis() + TIMEOUT_MS)
+        val finish = OnceWithTimeout(timeouts, TIMEOUT_MS, Availability.UNKNOWN, { closed }, callback)
         worker.execute {
             val state = capabilityState(manager, source, target)
             mainHandler.post { finish(Availability.fromCapabilityState(state)) }
@@ -184,7 +177,7 @@ internal class SystemTranslationBackend(context: Context) : TranslationBackend {
         }.onFailure { prep.finish(failure(TranslationResult.Reason.ERROR, it.message)) }
     }
 
-    private fun request(translator: Translator, text: String, once: OnceCallback) {
+    private fun request(translator: Translator, text: String, once: OnceWithTimeout<TranslationResult>) {
         val request = TranslationRequest.Builder()
             .setTranslationRequestValues(listOf(TranslationRequestValue.forText(text)))
             .build()
@@ -236,7 +229,7 @@ internal class SystemTranslationBackend(context: Context) : TranslationBackend {
     /** 번역기 준비와 그 결과를 기다리는 요청들. */
     private inner class Preparation(val pair: Pair<TranslationLanguage, TranslationLanguage>) {
         private val startedAt = SystemClock.uptimeMillis()
-        val waiters = mutableListOf<Pair<String, OnceCallback>>()
+        val waiters = mutableListOf<Pair<String, OnceWithTimeout<TranslationResult>>>()
 
         /** 제한 시간이 지나도록 끝나지 않은 준비. 기다리던 요청은 이미 시간 초과로 끝났다. */
         fun isStale() = SystemClock.uptimeMillis() - startedAt > TIMEOUT_MS
@@ -245,36 +238,6 @@ internal class SystemTranslationBackend(context: Context) : TranslationBackend {
             if (preparing === this) preparing = null
             waiters.forEach { (_, once) -> once(result) }
             waiters.clear()
-        }
-    }
-
-    /**
-     * 결과·제한 시간 중 먼저 온 것 하나만 메인 스레드에서 전달하고, close() 뒤에는 아무것도 전달하지 않는다.
-     * 자신을 제한 시간 콜백의 토큰으로 써서 결과가 오면 제한 시간 콜백을 지운다.
-     */
-    private inner class OnceCallback(private val callback: (TranslationResult) -> Unit) :
-        (TranslationResult) -> Unit {
-        private var done = false
-
-        /** 결과보다 제한 시간이 먼저 왔을 때 할 정리. */
-        var onTimeout: (() -> Unit)? = null
-
-        init {
-            mainHandler.postDelayed(
-                {
-                    if (!done && !closed) onTimeout?.invoke()
-                    invoke(failure(TranslationResult.Reason.ERROR, "timeout"))
-                },
-                this,
-                TIMEOUT_MS,
-            )
-        }
-
-        override fun invoke(result: TranslationResult) {
-            if (done || closed) return
-            done = true
-            mainHandler.removeCallbacksAndMessages(this)
-            callback(result)
         }
     }
 
