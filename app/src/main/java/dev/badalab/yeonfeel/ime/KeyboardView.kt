@@ -207,7 +207,6 @@ class KeyboardView(
     }
 
     private var langPopupWindow: android.widget.PopupWindow? = null
-    private var langDragOffset = 0f
     private var spaceLastDx = 0f
     private val langPopupRunnable = Runnable { showLanguagePopup() }
 
@@ -274,7 +273,6 @@ class KeyboardView(
         val spaceKey = pressedByPointer[spacePointerId]?.key ?: return
         val bound = keyBounds.firstOrNull { it.key == spaceKey } ?: return
         langTextPaint.color = theme.text
-        langDragOffset = 0f
         val popupWidth = dp(150f).toInt()
         val popupHeight = dp(44f).toInt()
         val location = IntArray(2)
@@ -296,7 +294,6 @@ class KeyboardView(
         repeatHandler.removeCallbacks(langPopupRunnable)
         langPopupWindow?.dismiss()
         langPopupWindow = null
-        langDragOffset = 0f
     }
 
     /** 타점 수집 콜백: (키, 키보드 정규화 x·y, 키 중심 대비 상대 x·y). */
@@ -660,7 +657,7 @@ class KeyboardView(
      */
     private fun symbolPopupChars(c: Char): String? {
         val related = SYMBOL_VARIANTS[c] ?: NUMBER_VARIANTS[c] ?: return null
-        val filtered = related.filter { it !in SYMBOL_LAYOUT_CHARS }
+        val filtered = related.filter { it !in KeyboardLayouts.symbolLayoutChars }
         return filtered.ifEmpty { null }
     }
 
@@ -913,57 +910,55 @@ class KeyboardView(
     }
 
     private fun drawKeyContent(canvas: Canvas, key: Key, rect: RectF) {
-        run {
-            when (key.type) {
-                KeyType.SPACE -> {
-                    // 스페이스바 중앙에 ⎵ 기호를 직접 그린다 (폰트 글리프 의존 없이).
-                    val half = dp(22f)
-                    val tick = dp(7f)
-                    val cx = rect.centerX()
-                    val baseY = rect.centerY() + tick / 2
-                    canvas.drawLine(cx - half, baseY - tick, cx - half, baseY, spaceGlyphPaint)
-                    canvas.drawLine(cx - half, baseY, cx + half, baseY, spaceGlyphPaint)
-                    canvas.drawLine(cx + half, baseY - tick, cx + half, baseY, spaceGlyphPaint)
+        when (key.type) {
+            KeyType.SPACE -> {
+                // 스페이스바 중앙에 ⎵ 기호를 직접 그린다 (폰트 글리프 의존 없이).
+                val half = dp(22f)
+                val tick = dp(7f)
+                val cx = rect.centerX()
+                val baseY = rect.centerY() + tick / 2
+                canvas.drawLine(cx - half, baseY - tick, cx - half, baseY, spaceGlyphPaint)
+                canvas.drawLine(cx - half, baseY, cx + half, baseY, spaceGlyphPaint)
+                canvas.drawLine(cx + half, baseY - tick, cx + half, baseY, spaceGlyphPaint)
+            }
+            KeyType.SHIFT -> drawShiftIcon(canvas, rect)
+            KeyType.DELETE -> drawDeleteIcon(canvas, rect)
+            KeyType.ENTER -> {
+                val label = enterActionLabel
+                if (label.isNullOrEmpty()) {
+                    drawEnterIcon(canvas, rect)
+                } else {
+                    val y = rect.centerY() -
+                        (enterActionPaint.ascent() + enterActionPaint.descent()) / 2
+                    canvas.drawText(label, 0, label.length, rect.centerX(), y, enterActionPaint)
                 }
-                KeyType.SHIFT -> drawShiftIcon(canvas, rect)
-                KeyType.DELETE -> drawDeleteIcon(canvas, rect)
-                KeyType.ENTER -> {
-                    val label = enterActionLabel
-                    if (label.isNullOrEmpty()) {
-                        drawEnterIcon(canvas, rect)
-                    } else {
-                        val y = rect.centerY() -
-                            (enterActionPaint.ascent() + enterActionPaint.descent()) / 2
-                        canvas.drawText(label, 0, label.length, rect.centerX(), y, enterActionPaint)
-                    }
+            }
+            else -> if (key.label.isNotEmpty()) {
+                // 키가 큰 3x4 자판 글자(".,?!" 포함)는 크게, 한/영·그 외 긴 라벨은 작게 표시한다.
+                val paint = when {
+                    key.type == KeyType.LANG -> smallTextPaint
+                    is3x4Board() && key.type == KeyType.CHAR -> bigTextPaint
+                    key.label.length >= 4 -> smallTextPaint
+                    else -> textPaint
                 }
-                else -> if (key.label.isNotEmpty()) {
-                    // 키가 큰 3x4 자판 글자(".,?!" 포함)는 크게, 한/영·그 외 긴 라벨은 작게 표시한다.
-                    val paint = when {
-                        key.type == KeyType.LANG -> smallTextPaint
-                        is3x4Board() && key.type == KeyType.CHAR -> bigTextPaint
-                        key.label.length >= 4 -> smallTextPaint
-                        else -> textPaint
-                    }
-                    val digit = (naratgulDigit(key) ?: landscapeTopDigit(key) ?: keyHint(key))?.toString()
-                    // 보조문자가 있으면 라벨은 가로 중앙을 유지한 채 살짝 아래로 내려 위쪽에 여백을 준다.
-                    val labelDrop = if (digit != null) dp(3f) else 0f
-                    val y = rect.centerY() + labelDrop - (paint.ascent() + paint.descent()) / 2
-                    // 한 손 모드 등으로 키가 좁아 라벨(예: 한/영)이 키 폭을 넘으면 축소해 그린다.
-                    val baseSize = paint.textSize
-                    val avail = rect.width() - dp(8f)
-                    val measured = paint.measureText(key.label)
-                    if (measured > avail && avail > 0f) paint.textSize = baseSize * (avail / measured)
-                    canvas.drawText(key.label, rect.centerX(), y, paint)
-                    if (paint.textSize != baseSize) paint.textSize = baseSize
-                    if (digit != null) {
-                        canvas.drawText(
-                            digit,
-                            rect.right - dp(5f),
-                            rect.top + dp(4f) - hintTextPaint.ascent(),
-                            hintTextPaint,
-                        )
-                    }
+                val digit = (naratgulDigit(key) ?: landscapeTopDigit(key) ?: keyHint(key))?.toString()
+                // 보조문자가 있으면 라벨은 가로 중앙을 유지한 채 살짝 아래로 내려 위쪽에 여백을 준다.
+                val labelDrop = if (digit != null) dp(3f) else 0f
+                val y = rect.centerY() + labelDrop - (paint.ascent() + paint.descent()) / 2
+                // 한 손 모드 등으로 키가 좁아 라벨(예: 한/영)이 키 폭을 넘으면 축소해 그린다.
+                val baseSize = paint.textSize
+                val avail = rect.width() - dp(8f)
+                val measured = paint.measureText(key.label)
+                if (measured > avail && avail > 0f) paint.textSize = baseSize * (avail / measured)
+                canvas.drawText(key.label, rect.centerX(), y, paint)
+                if (paint.textSize != baseSize) paint.textSize = baseSize
+                if (digit != null) {
+                    canvas.drawText(
+                        digit,
+                        rect.right - dp(5f),
+                        rect.top + dp(4f) - hintTextPaint.ascent(),
+                        hintTextPaint,
+                    )
                 }
             }
         }
@@ -1157,7 +1152,6 @@ class KeyboardView(
                     if (index >= 0 && startX != null) {
                         // 전환은 손을 뗄 때 1회만 — 드래그 중에는 미리보기만 갱신한다.
                         spaceLastDx = event.getX(index) - startX
-                        langDragOffset = spaceLastDx.coerceIn(-dp(70f), dp(70f))
                         langPopupWindow?.contentView?.invalidate()
                     }
                 }
@@ -1598,13 +1592,6 @@ class KeyboardView(
         /** 기호 키 롱프레스에 공통으로 띄우는 자주 쓰는 기호. */
         private const val QUICK_SYMBOLS = "@-/:#,?!'$"
         private const val QUICK_SYMBOL_TARGETS = "!?.,()@:;/-*_%~^#'\"$"
-
-        /** 기호 자판(두 페이지·숫자 열)에 노출된 모든 문자 — 팝업에서 이 문자는 뺀다. */
-        private val SYMBOL_LAYOUT_CHARS: Set<Char> = (
-            "1234567890" +
-                "+×÷=/_<>[]" + "!@#₩%^&*()" + "-'\":;,?" +
-                "`~\\|{}€£¥$" + "°•○●□■♤♡◇♧" + "☆▪¤《》¡¿"
-            ).toSet()
 
         /**
          * 기호 자판 전용 per-symbol 변형 후보 — 각 기호의 관련 문자. 이 중 자판에 이미

@@ -3,6 +3,7 @@ package dev.badalab.yeonfeel.ime
 import dev.badalab.yeonfeel.hangul.NaratgulComposer
 import dev.badalab.yeonfeel.settings.EnglishLayoutType
 import dev.badalab.yeonfeel.settings.KoreanLayoutType
+import kotlin.properties.Delegates
 
 /**
  * 키의 동작 종류. [CHAR]는 [Key.char]를 입력하고, [SPACER]는 그리지 않는 빈 자리,
@@ -39,47 +40,33 @@ object KeyboardLayouts {
 
     private val cache = HashMap<String, List<List<Key>>>()
 
+    /** 값이 바뀌면 레이아웃 캐시를 비우는 설정 속성. */
+    private fun <T> cacheClearing(initial: T) =
+        Delegates.observable(initial) { _, old, new -> if (old != new) cache.clear() }
+
+    private const val DIGITS = "1234567890"
+
+    /** 기호 자판 두 페이지의 둘째~넷째 열 (첫 열은 숫자). */
+    private val SYMBOL_PAGES = listOf(
+        Triple("+×÷=/_<>[]", "!@#₩%^&*()", "-'\":;,?"),
+        Triple("`~\\|{}€£¥$", "°•○●□■♤♡◇♧", "☆▪¤《》¡¿"),
+    )
+
+    /** 기호 자판(두 페이지·숫자 열)에 노출된 모든 문자. */
+    val symbolLayoutChars: Set<Char> =
+        (DIGITS + SYMBOL_PAGES.joinToString("") { (r2, r3, r4) -> r2 + r3 + r4 }).toSet()
+
     /** 3x4 자판(천지인·나랏글)의 기호 키: 마지막으로 사용한 기호를 기억한다. */
-    var lastSymbol3x4: Char = ','
-        set(value) {
-            if (field != value) {
-                field = value
-                cache.clear()
-            }
-        }
+    var lastSymbol3x4: Char by cacheClearing(',')
 
     /** 스페이스바 오른쪽 기호 키의 즐겨찾기 기호. 바뀌면 캐시를 비운다. */
-    var favoriteSymbol: Char = '.'
-        set(value) {
-            if (field != value) {
-                field = value
-                cache.clear()
-            }
-        }
+    var favoriteSymbol: Char by cacheClearing('.')
 
-    var favoriteSymbolEnabled: Boolean = true
-        set(value) {
-            if (field != value) {
-                field = value
-                cache.clear()
-            }
-        }
+    var favoriteSymbolEnabled: Boolean by cacheClearing(true)
 
-    var leftSymbolEnabled: Boolean = true
-        set(value) {
-            if (field != value) {
-                field = value
-                cache.clear()
-            }
-        }
+    var leftSymbolEnabled: Boolean by cacheClearing(true)
 
-    var leftSymbol: Char = ','
-        set(value) {
-            if (field != value) {
-                field = value
-                cache.clear()
-            }
-        }
+    var leftSymbol: Char by cacheClearing(',')
 
     /**
      * 레이아웃 행을 돌려준다. [showLangKey]가 false면 한/영 키를 빼고
@@ -123,11 +110,9 @@ object KeyboardLayouts {
         if (mode == LayoutMode.NUMBER) return numberPadRows(numberVariant)
         if (mode == LayoutMode.SYMBOLS) {
             if (compactSymbols) return compactSymbolRows(symbolsPage)
-            return if (symbolsPage == 1) {
-                symbolsPage("2/2", "`~\\|{}€£¥$", "°•○●□■♤♡◇♧", "☆▪¤《》¡¿", showLangKey)
-            } else {
-                symbolsPage("1/2", "+×÷=/_<>[]", "!@#₩%^&*()", "-'\":;,?", showLangKey)
-            }
+            val page = if (symbolsPage == 1) 1 else 0
+            val (r2, r3, r4) = SYMBOL_PAGES[page]
+            return symbolsPage("${page + 1}/2", r2, r3, r4, showLangKey)
         }
         val base = when (mode) {
             LayoutMode.KOREAN -> when (koreanLayout) {
@@ -215,9 +200,12 @@ object KeyboardLayouts {
 
     private fun spacer(weight: Float) = Key(KeyType.SPACER, "", widthWeight = weight)
 
-    /** 기호 키를 끄면 그 폭만큼 스페이스바가 늘어난다 (한/영 키는 원래 크기 유지). */
-    private fun bottomRow(showLangKey: Boolean): List<Key> = buildList {
-        add(Key(KeyType.SYMBOLS, "?123", widthWeight = 1.3f))
+    /**
+     * 기호 키를 끄면 그 폭만큼 스페이스바가 늘어난다 (한/영 키는 원래 크기 유지).
+     * 특수문자 자판은 같은 구성에 첫 키 라벨만 '가'다.
+     */
+    private fun bottomRow(showLangKey: Boolean, modeLabel: String = "?123"): List<Key> = buildList {
+        add(Key(KeyType.SYMBOLS, modeLabel, widthWeight = 1.3f))
         if (showLangKey) add(Key(KeyType.LANG, "한/영"))
         if (leftSymbolEnabled) add(Key(KeyType.CHAR, leftSymbol.toString(), leftSymbol))
         val spaceWeight = (if (showLangKey) 5f else 6f) -
@@ -434,19 +422,6 @@ object KeyboardLayouts {
         ),
     )
 
-    /** 특수문자 하단 열: 글자 키보드 하단 열과 같은 구성, 첫 키만 '가'. */
-    private fun symbolsBottomRow(showLangKey: Boolean): List<Key> = buildList {
-        add(Key(KeyType.SYMBOLS, "가", widthWeight = 1.3f))
-        if (showLangKey) add(Key(KeyType.LANG, "한/영"))
-        if (leftSymbolEnabled) add(Key(KeyType.CHAR, leftSymbol.toString(), leftSymbol))
-        val spaceWeight = (if (showLangKey) 5f else 6f) -
-            (if (leftSymbolEnabled) 1f else 0f) +
-            (if (favoriteSymbolEnabled) 0f else 1f)
-        add(Key(KeyType.SPACE, "", ' ', widthWeight = spaceWeight))
-        if (favoriteSymbolEnabled) add(Key(KeyType.CHAR, favoriteSymbol.toString(), favoriteSymbol))
-        add(Key(KeyType.ENTER, "⏎", widthWeight = 1.7f))
-    }
-
     private fun symbolsPage(
         pageLabel: String,
         r2: String,
@@ -455,7 +430,7 @@ object KeyboardLayouts {
         showLangKey: Boolean,
     ): List<List<Key>> =
         listOf(
-            charRow("1234567890"),
+            charRow(DIGITS),
             charRow(r2),
             charRow(r3),
             buildList {
@@ -463,6 +438,6 @@ object KeyboardLayouts {
                 addAll(charRow(r4))
                 add(Key(KeyType.DELETE, "⌫", widthWeight = 1.5f))
             },
-            symbolsBottomRow(showLangKey),
+            bottomRow(showLangKey, modeLabel = "가"),
         )
 }

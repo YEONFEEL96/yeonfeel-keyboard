@@ -101,8 +101,6 @@ class KeyboardContainerView(
     /** 비밀번호·학습 거부 입력란에서는 번역 버튼을 숨긴다. */
     private var translateButtonVisible = true
 
-    fun isTranslatePanelOpen(): Boolean = translateOpen
-
     // 클립보드 다중 선택 모드: 목적(삭제/고정)에 따라 헤더가 달라진다.
     private enum class ClipboardMode { NORMAL, DELETE, PIN }
 
@@ -117,22 +115,11 @@ class KeyboardContainerView(
     private var marginSideDp = 0
     private var keyboardHeightDp = KeyboardSettings.HEIGHT_DEFAULT
 
-    private lateinit var settingsButton: android.widget.ImageView
-    private lateinit var layoutButton: android.widget.ImageView
-    private lateinit var clipboardButton: android.widget.ImageView
-    private lateinit var emojiButton: android.widget.ImageView
-    private lateinit var editButton: android.widget.ImageView
-    private lateinit var oneHandButton: android.widget.ImageView
+    private val editButton: android.widget.ImageView
     private val toolbarButtons = linkedMapOf<String, android.widget.ImageView>()
-    private val toolbarItemIcons = linkedMapOf(
-        "settings" to R.drawable.ic_toolbar_settings,
-        "layout" to R.drawable.ic_toolbar_keyboard,
-        "clipboard" to R.drawable.ic_toolbar_clipboard,
-        "emoji" to R.drawable.ic_toolbar_emoji,
-        "kaomoji" to R.drawable.ic_toolbar_kaomoji,
-        TRANSLATE_ID to R.drawable.ic_toolbar_translate,
-        "onehand" to R.drawable.ic_toolbar_onehand,
-    )
+
+    /** 툴바 항목별 아이콘. 편집 패널이 같은 아이콘을 그린다. */
+    private val toolbarItemIcons = linkedMapOf<String, Int>()
     private var currentToolbarOrder = KeyboardSettings.TOOLBAR_ORDER_DEFAULT
     private val terminalRow = LinearLayout(context)
     private var terminalRowEnabled = false
@@ -150,39 +137,25 @@ class KeyboardContainerView(
         toolbar.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(44)).apply {
             bottomMargin = dp(6)
         }
-        settingsButton = toolbarIcon(
-            R.drawable.ic_toolbar_settings,
-            context.getString(R.string.toolbar_settings_desc),
-        ) { callbacks.onOpenSettings() }
-        layoutButton = toolbarIcon(
-            R.drawable.ic_toolbar_keyboard,
-            context.getString(R.string.toolbar_layout_desc),
-        ) { toggleAdjustMode() }
-        clipboardButton = toolbarIcon(
-            R.drawable.ic_toolbar_clipboard,
-            context.getString(R.string.toolbar_clipboard_desc),
-        ) { toggleClipboardPanel() }
-        emojiButton = toolbarIcon(
-            R.drawable.ic_toolbar_emoji,
-            context.getString(R.string.toolbar_emoji_desc),
-        ) { toggleEmojiPanel() }
-        toolbarButtons["settings"] = settingsButton
-        toolbarButtons["layout"] = layoutButton
-        toolbarButtons["clipboard"] = clipboardButton
-        toolbarButtons["emoji"] = emojiButton
-        toolbarButtons["kaomoji"] = toolbarIcon(
-            R.drawable.ic_toolbar_kaomoji,
-            context.getString(R.string.toolbar_kaomoji_desc),
-        ) { toggleKaomojiPanel() }
-        toolbarButtons[TRANSLATE_ID] = toolbarIcon(
-            R.drawable.ic_toolbar_translate,
-            context.getString(R.string.toolbar_translate_desc),
-        ) { toggleTranslatePanel() }
-        oneHandButton = toolbarIcon(
-            R.drawable.ic_toolbar_onehand,
-            context.getString(R.string.toolbar_onehand_desc),
-        ) { callbacks.onOneHandedCycle() }
-        toolbarButtons["onehand"] = oneHandButton
+        fun toolbarItem(id: String, iconRes: Int, descRes: Int, onClick: () -> Unit) {
+            toolbarItemIcons[id] = iconRes
+            toolbarButtons[id] = toolbarIcon(iconRes, context.getString(descRes), onClick)
+        }
+        toolbarItem("settings", R.drawable.ic_toolbar_settings, R.string.toolbar_settings_desc) {
+            callbacks.onOpenSettings()
+        }
+        toolbarItem("layout", R.drawable.ic_toolbar_keyboard, R.string.toolbar_layout_desc) { toggleAdjustMode() }
+        toolbarItem("clipboard", R.drawable.ic_toolbar_clipboard, R.string.toolbar_clipboard_desc) {
+            toggleClipboardPanel()
+        }
+        toolbarItem("emoji", R.drawable.ic_toolbar_emoji, R.string.toolbar_emoji_desc) { toggleEmojiPanel() }
+        toolbarItem("kaomoji", R.drawable.ic_toolbar_kaomoji, R.string.toolbar_kaomoji_desc) { toggleKaomojiPanel() }
+        toolbarItem(TRANSLATE_ID, R.drawable.ic_toolbar_translate, R.string.toolbar_translate_desc) {
+            toggleTranslatePanel()
+        }
+        toolbarItem("onehand", R.drawable.ic_toolbar_onehand, R.string.toolbar_onehand_desc) {
+            callbacks.onOneHandedCycle()
+        }
         editButton = toolbarIcon(
             R.drawable.ic_toolbar_chevron_down,
             context.getString(R.string.toolbar_edit_desc),
@@ -688,7 +661,7 @@ class KeyboardContainerView(
     }
 
     private fun buildToolbarEditPanel(): View {
-        val active = currentToolbarOrder.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        val active = ToolbarOrder.parse(currentToolbarOrder)
         val panel = LinearLayout(context).apply {
             orientation = VERTICAL
             setBackgroundColor(theme.background)
@@ -720,7 +693,7 @@ class KeyboardContainerView(
                 setPadding(0, dp(12), 0, dp(12))
                 setOnClickListener {
                     // 누른 셀과 툴바만 갱신한다 — 패널 전체를 다시 그리지 않는다.
-                    val current = currentToolbarOrder.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                    val current = ToolbarOrder.parse(currentToolbarOrder)
                     val nowIn = id in current
                     val orderCsv = (if (nowIn) current - id else current + id).joinToString(",")
                     callbacks.onToolbarOrderChanged(orderCsv)
@@ -850,12 +823,12 @@ class KeyboardContainerView(
     }
 
     /** 키보드 복귀·제목·백스페이스로 구성된 공용 패널 헤더. */
-    private fun buildPanelTitleHeader(titleRes: Int): View {
+    private fun buildPanelTitleHeader(titleRes: Int, bottomPaddingDp: Int = 0): View {
         val header = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(theme.specialKey)
-            setPadding(dp(8), 0, dp(8), 0)
+            setPadding(dp(8), 0, dp(8), dp(bottomPaddingDp))
         }
         header.addView(
             headerImage(R.drawable.ic_toolbar_keyboard, context.getString(R.string.clipboard_back_to_keyboard)) {
@@ -898,40 +871,13 @@ class KeyboardContainerView(
         )
         // 헤더와 탭 스트립을 여백 없이 붙이되, 없앤 6dp를 헤더 높이에 더해
         // 키보드 모드와 전체 높이를 똑같이 유지한다 (전환 시 높이 흔들림 방지).
-        attachHeader(buildEmojiHeader(), gapBelow = false, heightDp = 50)
+        // 늘어난 헤더 높이(50dp) 안에서 내용은 위쪽 44dp에 중앙 정렬되게 한다.
+        attachHeader(
+            buildPanelTitleHeader(R.string.toolbar_emoji_desc, bottomPaddingDp = 6),
+            gapBelow = false,
+            heightDp = 50,
+        )
         fadeIn(clipboardHeader, panel)
-    }
-
-    private fun buildEmojiHeader(): View {
-        val header = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(theme.specialKey)
-            // 늘어난 헤더 높이(50dp) 안에서 내용은 위쪽 44dp에 중앙 정렬되게 한다.
-            setPadding(dp(8), 0, dp(8), dp(6))
-        }
-        header.addView(
-            headerImage(R.drawable.ic_toolbar_keyboard, context.getString(R.string.clipboard_back_to_keyboard)) {
-                showKeyboard()
-                fadeIn(keyboardView)
-            },
-        )
-        header.addView(TextView(context).apply {
-            text = context.getString(R.string.toolbar_emoji_desc)
-            setTextColor(theme.subText)
-            setTypeface(null, Typeface.BOLD)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setPadding(dp(6), 0, 0, 0)
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
-        })
-        header.addView(
-            headerImage(R.drawable.ic_icon_backspace, context.getString(R.string.clipboard_delete)) {
-                callbacks.onKey(Key(KeyType.DELETE, "⌫"))
-            },
-        )
-        return header
     }
 
     /**
@@ -1593,18 +1539,6 @@ class KeyboardContainerView(
     private fun buildClipboardHeader(): View {
         val entries = callbacks.clipboardEntries()
 
-        fun headerIcon(
-            drawableRes: Int,
-            description: String,
-            onClick: () -> Unit,
-        ) = toolbarIcon(drawableRes, description, onClick).apply {
-            imageTintList = android.content.res.ColorStateList.valueOf(theme.subText)
-            layoutParams = LayoutParams(dp(44), dp(36)).apply {
-                marginStart = dp(4)
-                marginEnd = dp(4)
-            }
-        }
-
         val header = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1612,7 +1546,7 @@ class KeyboardContainerView(
             setPadding(dp(8), 0, dp(8), 0)
         }
         header.addView(
-            headerIcon(R.drawable.ic_toolbar_keyboard, context.getString(R.string.clipboard_back_to_keyboard)) {
+            headerImage(R.drawable.ic_toolbar_keyboard, context.getString(R.string.clipboard_back_to_keyboard)) {
                 showKeyboard()
                 fadeIn(keyboardView)
             },
@@ -1630,19 +1564,19 @@ class KeyboardContainerView(
         when (clipboardMode) {
             ClipboardMode.NORMAL -> {
                 header.addView(
-                    headerIcon(R.drawable.ic_icon_pin, context.getString(R.string.clipboard_pin)) {
+                    headerImage(R.drawable.ic_icon_pin, context.getString(R.string.clipboard_pin)) {
                         if (entries.isNotEmpty()) enterClipboardMode(ClipboardMode.PIN)
                     },
                 )
                 header.addView(
-                    headerIcon(R.drawable.ic_icon_trash, context.getString(R.string.clipboard_delete)) {
+                    headerImage(R.drawable.ic_icon_trash, context.getString(R.string.clipboard_delete)) {
                         if (entries.isNotEmpty()) enterClipboardMode(ClipboardMode.DELETE)
                     },
                 )
             }
             ClipboardMode.DELETE -> {
                 header.addView(
-                    headerIcon(R.drawable.ic_icon_trash, context.getString(R.string.clipboard_delete)) {
+                    headerImage(R.drawable.ic_icon_trash, context.getString(R.string.clipboard_delete)) {
                         if (clipboardSelected.isNotEmpty()) {
                             callbacks.onClipboardDelete(clipboardSelected.toList())
                         }
@@ -1650,14 +1584,14 @@ class KeyboardContainerView(
                     },
                 )
                 header.addView(
-                    headerIcon(R.drawable.ic_icon_close, context.getString(R.string.clipboard_cancel)) {
+                    headerImage(R.drawable.ic_icon_close, context.getString(R.string.clipboard_cancel)) {
                         exitClipboardSelection()
                     },
                 )
             }
             ClipboardMode.PIN -> {
                 header.addView(
-                    headerIcon(R.drawable.ic_icon_pin, context.getString(R.string.clipboard_pin)) {
+                    headerImage(R.drawable.ic_icon_pin, context.getString(R.string.clipboard_pin)) {
                         if (clipboardSelected.isNotEmpty()) {
                             val allPinned = entries
                                 .filter { it.text in clipboardSelected }
@@ -1668,7 +1602,7 @@ class KeyboardContainerView(
                     },
                 )
                 header.addView(
-                    headerIcon(R.drawable.ic_icon_close, context.getString(R.string.clipboard_cancel)) {
+                    headerImage(R.drawable.ic_icon_close, context.getString(R.string.clipboard_cancel)) {
                         exitClipboardSelection()
                     },
                 )

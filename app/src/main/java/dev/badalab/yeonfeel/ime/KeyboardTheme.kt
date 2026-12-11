@@ -87,16 +87,6 @@ data class KeyboardTheme(
             keyBorder = 0xFF000000.toInt(),
         )
 
-        val HC_BLACK_WHITE = KeyboardTheme(
-            background = 0xFF000000.toInt(),
-            key = 0xFF000000.toInt(),
-            specialKey = 0xFF000000.toInt(),
-            pressed = 0xFF666666.toInt(),
-            text = 0xFFFFFFFF.toInt(),
-            subText = 0xFFFFFFFF.toInt(),
-            keyBorder = 0xFFFFFFFF.toInt(),
-        )
-
         val HC_BLACK_YELLOW = KeyboardTheme(
             background = 0xFF000000.toInt(),
             key = 0xFF000000.toInt(),
@@ -115,7 +105,7 @@ data class KeyboardTheme(
         ): KeyboardTheme = when {
             highContrast -> when (style) {
                 dev.badalab.yeonfeel.settings.HighContrastStyle.YELLOW_BLACK -> HC_YELLOW_BLACK
-                dev.badalab.yeonfeel.settings.HighContrastStyle.BLACK_WHITE -> HC_BLACK_WHITE
+                dev.badalab.yeonfeel.settings.HighContrastStyle.BLACK_WHITE -> DARK_HIGH_CONTRAST
                 dev.badalab.yeonfeel.settings.HighContrastStyle.BLACK_YELLOW -> HC_BLACK_YELLOW
                 dev.badalab.yeonfeel.settings.HighContrastStyle.DEFAULT ->
                     if (dark) DARK_HIGH_CONTRAST else LIGHT_HIGH_CONTRAST
