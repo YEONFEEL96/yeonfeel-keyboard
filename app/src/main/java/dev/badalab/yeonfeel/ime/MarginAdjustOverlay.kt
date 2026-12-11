@@ -60,7 +60,7 @@ class MarginAdjustOverlay(
     private val maxHeightDp: Int = run {
         val cfg = resources.configuration
         if (cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
-            (cfg.screenHeightDp * 2 / 5).coerceAtLeast(120)
+            KeyGeometry.landscapeMaxHeightDp(cfg.screenHeightDp)
         } else {
             (resources.displayMetrics.heightPixels / density).toInt() - RESERVED_SCREEN_TOP_DP
         }
@@ -102,7 +102,7 @@ class MarginAdjustOverlay(
 
     private fun maxSideDp(): Int = minOf(
         KeyboardSettings.MARGIN_SIDE_MAX,
-        resources.configuration.screenWidthDp / 4,
+        KeyGeometry.maxSideMarginDp(resources.configuration.screenWidthDp),
     )
 
     private fun dp(v: Float): Float =
@@ -127,7 +127,7 @@ class MarginAdjustOverlay(
     /** 분할 상태에서 우측 블록 영역 (KeyGeometry.placeSplitRow와 같은 수식). */
     private fun rightBlockArea(area: RectF): RectF {
         val g = splitGapPercent / 100f
-        val margin = area.width() * 0.03f
+        val margin = KeyGeometry.splitSideMargin(area.width())
         val usable = area.width() - margin * 2
         val innerLeft = area.left + margin + usable * (0.5f + g) / (1f + g)
         return RectF(innerLeft, area.top, area.right - margin, area.bottom)
@@ -233,7 +233,7 @@ class MarginAdjustOverlay(
                 if (splitActive && handle == Handle.LEFT) {
                     // 핸들 위치(우측 블록 안쪽 가장자리)를 간격 비율로 역산 — 좌우가 대칭으로 움직인다.
                     val area = keyArea()
-                    val margin = area.width() * 0.03f
+                    val margin = KeyGeometry.splitSideMargin(area.width())
                     val usable = area.width() - margin * 2
                     val x = downSplitX + (event.rawX - downRawX)
                     val t = ((x - area.left - margin) / usable).coerceIn(0.52f, 0.9f)

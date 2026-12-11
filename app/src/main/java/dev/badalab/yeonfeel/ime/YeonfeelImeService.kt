@@ -711,12 +711,7 @@ class YeonfeelImeService : InputMethodService() {
                         SymbolBoardStyle.QWERTY -> false
                         SymbolBoardStyle.GRID_3X4 -> true
                         // 연동: 3x4 나랏글 계열에서 들어왔을 때만 컴팩트 배치.
-                        SymbolBoardStyle.AUTO -> mode == LayoutMode.KOREAN &&
-                            settings.koreanLayout in setOf(
-                                KoreanLayoutType.NARATGUL,
-                                KoreanLayoutType.NARATGUL_CENTER,
-                                KoreanLayoutType.CHUNJIIN,
-                            )
+                        SymbolBoardStyle.AUTO -> mode == LayoutMode.KOREAN && settings.koreanLayout.is3x4
                     }
                 }
                 view.mode = if (view.mode == LayoutMode.SYMBOLS) mode else LayoutMode.SYMBOLS
