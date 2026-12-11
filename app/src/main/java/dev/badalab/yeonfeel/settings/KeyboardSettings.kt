@@ -127,7 +127,7 @@ class KeyboardSettings(context: Context) {
         get() = prefs.getBoolean(KEY_SHOW_KEY_BACKGROUND, true)
         set(value) = prefs.edit().putBoolean(KEY_SHOW_KEY_BACKGROUND, value).apply()
 
-    /** 여백(dp). 툴바 레이아웃 메뉴의 그립 핸들로 아래·좌우를 조정한다(위는 초기화로만 0). 좌우는 중앙 정렬 연동. */
+    /** 여백(dp). 툴바 레이아웃 메뉴의 그립 핸들로 아래·좌우를 조정한다. 위 여백은 조정 핸들이 없고 초기화 때 0이 된다. 좌우는 중앙 정렬 연동. */
     var marginTopDp: Int
         get() = prefs.getInt(KEY_MARGIN_TOP, 0)
         set(value) = prefs.edit().putInt(KEY_MARGIN_TOP, value).apply()
@@ -305,7 +305,8 @@ class KeyboardSettings(context: Context) {
     /**
      * 세로 화면에서 분할 키보드 사용 (폴더블·태블릿 대화면 전용).
      * 사용자가 한 번도 바꾸지 않았으면 아주 큰 화면(폴드 내부·10인치 태블릿 등)에서는
-     * 켜짐이 기본이다. 커버 화면·폰은 런타임에서 단일 키보드로 고정된다.
+     * 켜짐이 기본이다 — 대화면 세로에서 풀폭 키보드가 지나치게 늘어나는 것을 피한다.
+     * 커버 화면·폰은 런타임에서 단일 키보드로 고정된다.
      */
     var splitPortrait: Boolean
         get() = prefs.getBoolean(KEY_SPLIT_PORTRAIT, defaultSplitPortrait())
