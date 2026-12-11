@@ -84,7 +84,7 @@ class KeyboardView(
             relayoutKeys()
         }
 
-    /** 특수문자 페이지 (0 = 1/2, 1 = 2/2). */
+    /** 특수문자 페이지. 일반 기호는 0 = 1/2, 1 = 2/2. 컴팩트 기호는 0~2가 기호, 3이 숫자 패드. */
     var symbolsPage: Int = 0
         set(value) {
             field = value
@@ -431,8 +431,8 @@ class KeyboardView(
         }
 
     /**
-     * 키 입력 햅틱. LRA 기기에서는 Composition 프리미티브 CLICK 에 [HAPTIC_SCALE]
-     * 세기를 줘 OEM 튜닝을 유지하면서 조금 약하게 낸다. 미지원 기기는 약한 프리셋
+     * 키 입력 햅틱. LRA 기기에서는 Composition 프리미티브 CLICK 에 [hapticStrength]×0.2
+     * 세기를 줘 OEM 튜닝을 유지한다. 미지원 기기는 약한 프리셋
      * EFFECT_TICK(CLICK보다 가벼움)으로, 더 구형은 짧은 진동으로 폴백한다.
      * performHapticFeedback(KEYBOARD_TAP)은 Vivo 등에서 무음이라 쓰지 않는다.
      * 켜고 끄기는 우리 토글(hapticEnabled)이 담당한다.
@@ -552,7 +552,7 @@ class KeyboardView(
         iconPaint.color = theme.text
         iconPaint.strokeWidth = dp(1.8f)
         iconPaint.pathEffect = CornerPathEffect(dp(1.5f))
-        // 강조색은 테마가 정한다 — 고대비 테마에서 파랑은 바탕과 대비가 2:1 안팎이다.
+        // 강조색은 테마가 정한다.
         iconFillPaint.color = theme.accent
         enterActionPaint.color = theme.accent
         selectionPaint.color = theme.selection
@@ -605,7 +605,7 @@ class KeyboardView(
     private val longPressRunnable = Runnable { showVariantPopup() }
     private val digitLongPressRunnable = Runnable { commitPendingDigit() }
 
-    /** 천지인·나랏글 등 3x4 자판(컴팩트 기호 포함)인지 — 키가 커서 누른 키 미리보기를 생략한다. */
+    /** 천지인·나랏글 등 3x4 자판(컴팩트 기호 포함)인지. */
     private fun is3x4Board(): Boolean = when (mode) {
         LayoutMode.SYMBOLS -> compactSymbols
         LayoutMode.KOREAN -> when (koreanLayout) {
@@ -654,7 +654,7 @@ class KeyboardView(
         if (keyHintsEnabled && key.type == KeyType.CHAR && key.hint != ' ') key.hint else null
 
     /**
-     * 기호 자판 롱프레스 변형 — 기호별 관련 문자(숫자 열은 기존 분수) 중, 이미 기호
+     * 기호 자판 롱프레스 변형 — 기호별 관련 문자(숫자는 NUMBER_VARIANTS) 중, 이미 기호
      * 자판에 노출된 문자는 중복이라 뺀다. base 도 자판에 있으므로 넣지 않는다.
      * 남는 게 없으면 null (팝업 없음).
      */
@@ -779,7 +779,7 @@ class KeyboardView(
     private val backgroundPaint = Paint()
 
     override fun onDraw(canvas: Canvas) {
-        // 부모 클리핑이 풀려 있으므로 drawColor(캔버스 전체)가 아니라 뷰 영역만 칠한다.
+        // drawColor(캔버스 전체)가 아니라 뷰 영역만 칠한다.
         backgroundPaint.color = theme.background
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backgroundPaint)
         if (boundsDirty) {
@@ -854,9 +854,8 @@ class KeyboardView(
     }
 
     /**
-     * 누른 키 위의 확대 키캡. 캔버스는 IME 창 안에만 그릴 수 있어 맨 윗열에서
-     * 손가락 아래로 밀렸으므로, 창 밖(앱 영역)까지 올라가는 PopupWindow 로 띄운다.
-     * 포인터별로 하나씩 — 멀티터치 동시 미리보기를 유지한다.
+     * 누른 키 위의 확대 키캡. IME 창 밖(앱 영역)까지 그리기 위해 PopupWindow로 띄운다.
+     * 포인터별로 하나씩.
      */
     private val keyPreviewPopups = HashMap<Int, android.widget.PopupWindow>()
 
@@ -1195,7 +1194,7 @@ class KeyboardView(
                     if (state != null) {
                         onLanguageSelected?.invoke(state.selected)
                     } else {
-                        onKeyListener(key) // 짧게 누름 → 기존 토글
+                        onKeyListener(key) // 짧게 누름 → 한/영 토글
                     }
                     dismissLanguageListPopup()
                 }
@@ -1383,7 +1382,7 @@ class KeyboardView(
         // 손가락(키) 수직 위. PopupWindow 오버레이라 키보드 창 밖(툴바·앱 영역)까지 올라간다.
         val bottom = anchor.top - dp(4f)
         val panel = RectF(left, bottom - panelHeight, left + panelWidth, bottom)
-        // 셀은 아랫줄부터 채운다 (원래 키가 왼쪽 아래, 참고 디자인과 동일)
+        // 셀은 아랫줄부터 채운다 (원래 키가 왼쪽 아래)
         val cells = options.indices.map { index ->
             val row = index / columns
             val col = index % columns

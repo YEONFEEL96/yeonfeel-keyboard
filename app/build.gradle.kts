@@ -67,7 +67,7 @@ dependencies {
     // ML Kit은 INTERNET 권한·대용량 네이티브 엔진 때문에 별도 애드온 앱이 맡는다.
     // Gemini Nano (AICore) Prompt API — minSdk 26, 런타임에서 API 26 이상일 때만 로드한다.
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
-    // ML Kit 애드온과 주고받는 IPC 프로토콜 (#25) — 애드온도 같은 모듈을 컴파일한다.
+    // ML Kit 애드온과 주고받는 IPC 프로토콜 — 애드온도 같은 모듈을 컴파일한다.
     implementation(project(":translate-protocol"))
     testImplementation("junit:junit:4.13.2")
 }

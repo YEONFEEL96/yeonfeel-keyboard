@@ -14,8 +14,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * 카드형 설정 화면 빌더 (라이트 스킴):
- * 연회색 배경 + 흰색 라운드 카드 그룹 + 큰 타이틀 헤더 + 파란 액센트.
+ * 카드형 설정 화면 빌더 (라이트·다크 팔레트):
+ * 배경 위 라운드 카드 그룹 + 큰 타이틀 헤더 + 액센트 색.
  */
 class SettingComponents(private val activity: Activity) {
 
@@ -247,7 +247,7 @@ class SettingComponents(private val activity: Activity) {
                 setColor(CARD)
                 cornerRadius = dp(24).toFloat()
             }
-            // 행 리플이 카드 둥근 모서리 밖으로 번지지 않게 한다.
+            // 행 누름 오버레이가 카드 둥근 모서리 밖으로 번지지 않게 한다.
             clipToOutline = true
         }
         rows.forEachIndexed { index, row ->
@@ -303,7 +303,7 @@ class SettingComponents(private val activity: Activity) {
 
     /**
      * 커스텀 토글: 표준 Switch는 드로어블 크기를 내부 규칙으로 재계산해
-     * 온/오프 시 지오메트리가 흔들리므로, 트랙(52x30)과 원(22dp)을 직접 그린다.
+     * 온/오프 시 지오메트리가 흔들리므로, 트랙(40x23dp)과 원(17dp)을 직접 그린다.
      */
     class ToggleView(
         context: android.content.Context,

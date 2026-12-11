@@ -1,8 +1,8 @@
 package dev.badalab.yeonfeel.hangul
 
 /**
- * 한국어 조합기 공통 인터페이스. 자판(두벌식·단모음·천지인·나랏글)마다
- * 조합 규칙이 다르므로 각자 구현하고, IME 서비스는 이 인터페이스로만 다룬다.
+ * 한국어 조합기 공통 인터페이스. 두벌식·단모음은 [HangulComposer],
+ * 천지인은 [ChunjiinComposer], 나랏글은 [NaratgulComposer]가 구현한다.
  */
 interface KoreanComposer {
     val isComposing: Boolean

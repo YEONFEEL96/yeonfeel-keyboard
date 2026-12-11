@@ -20,7 +20,7 @@ import dev.badalab.yeonfeel.translate.protocol.TranslateRequest
 import dev.badalab.yeonfeel.translate.protocol.TranslateResponse
 
 /**
- * ML Kit 애드온 앱에 번역을 맡긴다 (#25). 키보드는 INTERNET 권한이 없고, 네트워크(언어 모델 다운로드)와
+ * ML Kit 애드온 앱에 번역을 맡긴다. 키보드는 INTERNET 권한이 없고, 네트워크(언어 모델 다운로드)와
  * ML Kit 네이티브 엔진은 같은 키로 서명한 애드온([TranslateProtocol.ADDON_PACKAGE])이 가진다.
  * 애드온 서비스는 서명 권한으로 보호돼, 입력 문장은 우리가 서명한 애드온에만 건너간다.
  *

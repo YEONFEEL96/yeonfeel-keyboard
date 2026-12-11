@@ -53,10 +53,10 @@ enum class KoreanLayoutType {
     /** 단모음: 두벌식에서 복모음 키를 빼고 모음 연타로 입력 (ㅏㅏ→ㅑ) */
     DANMOEUM,
 
-    /** 천지인: ㅣㆍㅡ 모음 조합 + 자음 연타 (2011년 특허 개방) */
+    /** 천지인: ㅣㆍㅡ 모음 조합 + 자음 연타 */
     CHUNJIIN,
 
-    /** 나랏글: 획추가·쌍자음 변형 (2011년 특허 개방, KT) */
+    /** 나랏글: 획추가·쌍자음 변형 */
     NARATGUL,
 
     /** 나랏글 중앙: 글자 열을 가운데 두고 기능 키를 양옆에 배치 */
@@ -127,7 +127,7 @@ class KeyboardSettings(context: Context) {
         get() = prefs.getBoolean(KEY_SHOW_KEY_BACKGROUND, true)
         set(value) = prefs.edit().putBoolean(KEY_SHOW_KEY_BACKGROUND, value).apply()
 
-    /** 여백(dp). 툴바의 레이아웃 메뉴에서 화살표 핸들로 조정한다. 좌우는 중앙 정렬 연동. */
+    /** 여백(dp). 툴바 레이아웃 메뉴의 그립 핸들로 아래·좌우를 조정한다(위는 초기화로만 0). 좌우는 중앙 정렬 연동. */
     var marginTopDp: Int
         get() = prefs.getInt(KEY_MARGIN_TOP, 0)
         set(value) = prefs.edit().putInt(KEY_MARGIN_TOP, value).apply()
@@ -241,12 +241,12 @@ class KeyboardSettings(context: Context) {
         }.getOrDefault(KoreanLayoutType.DUBEOLSIK)
         set(value) = prefs.edit().putString(KEY_KOREAN_LAYOUT, value.name).apply()
 
-    /** 천지인 우측 하단 기호 키가 기억하는 마지막 사용 기호. */
+    /** 천지인·나랏글 자판의 기호 키가 기억하는 마지막 사용 기호. */
     var rememberedSymbol: String
         get() = prefs.getString(KEY_REMEMBERED_SYMBOL, ",")?.takeIf { it.isNotEmpty() } ?: ","
         set(value) = prefs.edit().putString(KEY_REMEMBERED_SYMBOL, value.take(1)).apply()
 
-    /** 천지인: 조합 중 첫 스페이스바가 띄어쓰기 대신 조합만 끊을지 (통용 관습). */
+    /** 천지인: 조합 중 첫 스페이스바가 띄어쓰기 대신 조합만 끊을지. */
     var chunjiinSpaceCommits: Boolean
         get() = prefs.getBoolean(KEY_CHUNJIIN_SPACE_COMMITS, true)
         set(value) = prefs.edit().putBoolean(KEY_CHUNJIIN_SPACE_COMMITS, value).apply()
@@ -267,7 +267,7 @@ class KeyboardSettings(context: Context) {
         get() = prefs.getInt(KEY_SKIN_TONE, 0)
         set(value) = prefs.edit().putInt(KEY_SKIN_TONE, value.coerceIn(0, 5)).apply()
 
-    /** 타점 개인화 보정 (실험): 경계 근처 탭을 사용자의 타점 분포로 재판정. */
+    /** 타점 개인화 보정 (실험) 마스터 스위치. 단계별 사용 여부는 [touchCorrectionBasic]·[touchCorrectionAi]. */
     var touchCorrectionEnabled: Boolean
         get() = prefs.getBoolean(KEY_TOUCH_CORRECTION, true)
         set(value) = prefs.edit().putBoolean(KEY_TOUCH_CORRECTION, value).apply()
@@ -305,8 +305,7 @@ class KeyboardSettings(context: Context) {
     /**
      * 세로 화면에서 분할 키보드 사용 (폴더블·태블릿 대화면 전용).
      * 사용자가 한 번도 바꾸지 않았으면 아주 큰 화면(폴드 내부·10인치 태블릿 등)에서는
-     * 켜짐이 기본이다 — 대화면 세로에서 풀폭 키보드가 지나치게 늘어나는 것을 피한다.
-     * 커버·폰은 런타임에서 어차피 단일로 게이트되므로 기본값이 켜져도 영향이 없다.
+     * 켜짐이 기본이다. 커버 화면·폰은 런타임에서 단일 키보드로 고정된다.
      */
     var splitPortrait: Boolean
         get() = prefs.getBoolean(KEY_SPLIT_PORTRAIT, defaultSplitPortrait())
@@ -349,7 +348,7 @@ class KeyboardSettings(context: Context) {
         get() = prefs.getInt(KEY_KEYBOARD_HEIGHT, HEIGHT_DEFAULT)
         set(value) = prefs.edit().putInt(KEY_KEYBOARD_HEIGHT, value).apply()
 
-    /** 키보드 번역 엔진. 기본은 추가 다운로드·네트워크가 필요 없는 시스템 번역. */
+    /** 키보드 번역 엔진. 기본은 시스템 번역. */
     var translationEngine: TranslationEngine
         get() = TranslationEngine.fromName(prefs.getString(KEY_TRANSLATION_ENGINE, null))
         set(value) = prefs.edit().putString(KEY_TRANSLATION_ENGINE, value.name).apply()

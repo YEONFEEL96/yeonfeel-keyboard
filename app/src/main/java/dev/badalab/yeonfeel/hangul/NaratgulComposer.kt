@@ -62,8 +62,7 @@ class NaratgulComposer : KoreanComposer {
     }
 
     private fun inputConsonant(c: Char, withinTap: Boolean): HangulComposer.Result {
-        // 같은 자음 키 연타는 새 자모 입력으로 취급하지 않도록 변형 키만 예외 처리하면 되지만,
-        // 나랏글 자음 키에는 연타 동작이 없으므로 withinTap은 쓰지 않는다.
+        // 나랏글 자음 키에는 연타 동작이 없어 withinTap은 쓰지 않는다.
         return when {
             cho == null && jung == null -> {
                 cho = c

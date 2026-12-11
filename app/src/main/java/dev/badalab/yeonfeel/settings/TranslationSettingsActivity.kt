@@ -29,7 +29,7 @@ import dev.badalab.yeonfeel.translate.TranslationResult
 /**
  * 번역 설정: 엔진·언어 선택, 엔진별 사용 가능 상태, 번역 테스트(모델 다운로드 겸), 시스템 번역 언어 팩.
  *
- * 설정 화면은 화면 맨 앞 앱이라 여기서만 ML Kit·Gemini Nano 모델을 받는다 (어떤 네트워크든 허용).
+ * 설정 화면은 화면 맨 앞 앱이라 여기서는 어떤 네트워크로든 ML Kit·Gemini Nano 모델을 받는다.
  * 엔진 상태 확인은 조회만 하고 다운로드는 시작하지 않는다 — 다운로드는 사용자가 테스트를 눌렀을 때만.
  */
 class TranslationSettingsActivity : Activity() {

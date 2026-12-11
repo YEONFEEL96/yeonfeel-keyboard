@@ -28,7 +28,7 @@ class ChunjiinComposer : KoreanComposer {
     private var jong: String = "" // 호환 자모 1~2타
 
     // 보류 글자: 새 자음이 연타로 겹받침 후보(ㅎ 등)가 될 수 있으면 앞 글자를
-    // 확정하지 않고 띄워 둔다 (않·삶·읊 — 다음 입력에서 합치거나 함께 확정).
+    // 확정하지 않고 띄워 둔다 (않·삶·핥 — 다음 입력에서 합치거나 함께 확정).
     private var heldCho: Char? = null
     private var heldJung: String = ""
     private var heldJong: String = ""
@@ -181,7 +181,7 @@ class ChunjiinComposer : KoreanComposer {
                 HangulComposer.Result("", composed())
             }
             // 직접 결합은 안 되지만 연타 사이클로 결합 가능해질 수 있는 자음은
-            // 앞 글자를 보류하고 떠 있는 초성으로 시작한다 (않·삶·읊).
+            // 앞 글자를 보류하고 떠 있는 초성으로 시작한다 (않·삶·핥).
             jong.length == 1 && group.any { mate ->
                 mate != c && JONG_COMBINE.containsKey(jong[0] to mate)
             } -> {

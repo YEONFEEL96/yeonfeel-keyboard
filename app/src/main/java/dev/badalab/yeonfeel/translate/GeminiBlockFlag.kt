@@ -12,7 +12,7 @@ import dev.badalab.yeonfeel.settings.KeyboardSettings
  * 기록은 막힌 시점의 AICore 버전과 함께 남긴다 — AICore가 업데이트되면 정책이 바뀌었을 수 있으므로
  * 기록이 저절로 무효가 된다. 설정 화면은 [clear]로 사용자가 다시 시도하게 할 수 있다.
  *
- * 키보드(#19)가 [markBlocked]로 기록하고, 설정 화면(#20)이 [isBlocked]로 표시·[clear]로 해제한다.
+ * 키보드가 [markBlocked]로 기록하고, 설정 화면이 [isBlocked]로 표시·[clear]로 해제한다.
  */
 class GeminiBlockFlag(context: Context, private val settings: KeyboardSettings) {
 
