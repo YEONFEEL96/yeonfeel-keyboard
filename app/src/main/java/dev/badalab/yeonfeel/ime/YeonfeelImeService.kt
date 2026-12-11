@@ -115,12 +115,7 @@ class YeonfeelImeService : InputMethodService() {
     override fun onDestroy() {
         clipboardManager.removePrimaryClipChangedListener(clipListener)
         // 남은 표본을 마지막으로 반영한 뒤 종료한다 (io 큐가 순서대로 처리).
-        val tail = pendingTouchSample
-        pendingTouchSample = null
-        ioExecutor.execute {
-            tail?.let { touchStats.add(it) }
-            touchStats.flush()
-        }
+        flushPendingTouchSample()
         ioExecutor.shutdown()
         // 번역 패널이 열린 채 파괴되면 입력란의 번역을 확정해 앱에 조합 영역을 남기지 않는다.
         endTranslation()
@@ -281,11 +276,11 @@ class YeonfeelImeService : InputMethodService() {
         composer.reset()
         selection.abandonComposition(cursorKnown = true)
         breakTypingRun()
-        composer = when (settings.koreanLayout) {
-            KoreanLayoutType.CHUNJIIN -> chunjiinComposer
-            KoreanLayoutType.NARATGUL, KoreanLayoutType.NARATGUL_CENTER -> naratgulComposer
-            else -> dubeolComposer
-        }
+        composer = forKoreanLayout(
+            chunjiin = { chunjiinComposer },
+            naratgul = { naratgulComposer },
+            dubeol = { dubeolComposer },
+        )
         configureComposer(dubeolComposer)
         configureComposer(chunjiinComposer)
         configureComposer(naratgulComposer)
@@ -349,13 +344,24 @@ class YeonfeelImeService : InputMethodService() {
 
     /** 지금 자판용 새 조합기 — 앱 쪽 조합기와 상태를 나누지 않는 번역 패널용. */
     private fun newKoreanComposer(): KoreanComposer {
-        val c = when (settings.koreanLayout) {
-            KoreanLayoutType.CHUNJIIN -> ChunjiinComposer()
-            KoreanLayoutType.NARATGUL, KoreanLayoutType.NARATGUL_CENTER -> NaratgulComposer()
-            else -> HangulComposer()
-        }
+        val c = forKoreanLayout(
+            chunjiin = ::ChunjiinComposer,
+            naratgul = ::NaratgulComposer,
+            dubeol = ::HangulComposer,
+        )
         configureComposer(c)
         return c
+    }
+
+    /** 지금 한글 자판에 맞는 조합기 — 천지인, 나랏글 계열, 그 밖(두벌식·단모음)은 두벌식 조합기. */
+    private inline fun forKoreanLayout(
+        chunjiin: () -> KoreanComposer,
+        naratgul: () -> KoreanComposer,
+        dubeol: () -> KoreanComposer,
+    ): KoreanComposer = when (settings.koreanLayout) {
+        KoreanLayoutType.CHUNJIIN -> chunjiin()
+        KoreanLayoutType.NARATGUL, KoreanLayoutType.NARATGUL_CENTER -> naratgul()
+        else -> dubeol()
     }
 
     /**
@@ -398,11 +404,9 @@ class YeonfeelImeService : InputMethodService() {
      */
     private fun verifyComposition(ic: InputConnection): Boolean {
         if (!composer.isComposing) return true
-        val dropped = selection.compositionDropped
-        val sent = selection.composing
-        val moved = !dropped && sent.isNotEmpty() &&
-            ic.getTextBeforeCursor(sent.length, 0)?.let { it.toString() != sent } == true
-        if (!dropped && !moved) return true
+        val state = selection.checkComposition { n -> ic.getTextBeforeCursor(n, 0) }
+        if (state == SelectionTracker.CompositionState.INTACT) return true
+        val moved = state == SelectionTracker.CompositionState.MOVED
         composer.reset()
         // 조합 영역이 남아 있다면(일시적 -1) 그 자리에서 확정해 다음 조합이 덮어쓰지 않게 한다.
         ic.finishComposingText()
@@ -466,13 +470,18 @@ class YeonfeelImeService : InputMethodService() {
         finishComposition()
         // 키보드가 내려가 있는 동안 커서가 어디로 갈지 모른다.
         breakTypingRun()
+        flushPendingTouchSample()
+        super.onFinishInputView(finishingInput)
+    }
+
+    /** 보류 중인 타점 표본을 반영하고 아직 저장하지 않은 표본까지 저장한다 (io 스레드에서). */
+    private fun flushPendingTouchSample() {
         val tail = pendingTouchSample
         pendingTouchSample = null
         ioExecutor.execute {
             tail?.let { touchStats.add(it) }
             touchStats.flush()
         }
-        super.onFinishInputView(finishingInput)
     }
 
     private val callbacks = object : KeyboardContainerView.Callbacks {
@@ -501,8 +510,6 @@ class YeonfeelImeService : InputMethodService() {
 
         override fun onEmojiSearchStateChanged(open: Boolean) {
             emojiSearchBuffer.clear()
-            emojiSearchComposing = ""
-            emojiSearchComposer.reset()
         }
 
         override fun onRememberSymbol(symbol: Char) {
@@ -625,9 +632,8 @@ class YeonfeelImeService : InputMethodService() {
     }
 
     // 이모지 검색 모드: 키 입력을 앱이 아니라 검색어 버퍼로 보낸다.
-    private val emojiSearchComposer = HangulComposer()
-    private val emojiSearchBuffer = StringBuilder()
-    private var emojiSearchComposing = ""
+    // 검색어는 번역 원문과 같은 버퍼를 쓰되 자판과 관계없이 두벌식 조합기로 조합한다.
+    private val emojiSearchBuffer = TranslateSourceBuffer().apply { composer = HangulComposer() }
 
     private fun handleEmojiSearchKey(key: Key) {
         val view = container?.keyboardView ?: return
@@ -635,37 +641,19 @@ class YeonfeelImeService : InputMethodService() {
             KeyType.CHAR, KeyType.GHOST -> {
                 val c = key.char
                 if (mode == LayoutMode.KOREAN && isComposerInput(c)) {
-                    val result = emojiSearchComposer.input(c, System.currentTimeMillis())
-                    emojiSearchBuffer.append(result.commit)
-                    emojiSearchComposing = result.composing
+                    emojiSearchBuffer.inputJamo(c, System.currentTimeMillis())
                 } else {
-                    flushEmojiSearchComposer()
-                    emojiSearchBuffer.append(c)
+                    emojiSearchBuffer.inputChar(c)
                 }
                 if (view.shifted) view.shifted = false
             }
-            KeyType.DELETE -> {
-                val result = emojiSearchComposer.backspace()
-                if (result != null) {
-                    emojiSearchComposing = result.composing
-                } else if (emojiSearchBuffer.isNotEmpty()) {
-                    emojiSearchBuffer.deleteCharAt(emojiSearchBuffer.length - 1)
-                }
-            }
-            KeyType.SPACE -> {
-                flushEmojiSearchComposer()
-                emojiSearchBuffer.append(' ')
-            }
+            KeyType.DELETE -> emojiSearchBuffer.backspace()
+            KeyType.SPACE -> emojiSearchBuffer.inputChar(' ')
             KeyType.SHIFT -> view.shifted = !view.shifted
             KeyType.LANG -> switchLanguage()
             else -> Unit
         }
-        container?.updateEmojiSearch(emojiSearchBuffer.toString() + emojiSearchComposing)
-    }
-
-    private fun flushEmojiSearchComposer() {
-        emojiSearchBuffer.append(emojiSearchComposer.flush())
-        emojiSearchComposing = ""
+        container?.updateEmojiSearch(emojiSearchBuffer.text)
     }
 
     private fun handleKey(key: Key) {
@@ -917,9 +905,7 @@ class YeonfeelImeService : InputMethodService() {
     private fun onSpace() {
         val ic = currentInputConnection ?: return
         // 천지인 옵션: 조합 중 첫 스페이스바는 띄어쓰기 대신 조합만 끊는다 (통용 관습).
-        if (settings.chunjiinSpaceCommits && mode == LayoutMode.KOREAN &&
-            settings.koreanLayout == KoreanLayoutType.CHUNJIIN && composer.isComposing
-        ) {
+        if (spaceEndsComposition(composer.isComposing)) {
             finishComposition()
             lastSpaceTime = 0
             return
@@ -944,6 +930,11 @@ class YeonfeelImeService : InputMethodService() {
         if (made != null) offerRevert(made)
         lastSpaceTime = now
     }
+
+    /** 천지인 옵션에서 이 스페이스바가 띄어쓰기 대신 조합만 끊는지 — [isComposing]은 앱 입력·번역 원문의 조합 여부. */
+    private fun spaceEndsComposition(isComposing: Boolean): Boolean =
+        settings.chunjiinSpaceCommits && mode == LayoutMode.KOREAN &&
+            settings.koreanLayout == KoreanLayoutType.CHUNJIIN && isComposing
 
     /** AI 보정(노이지 채널): 스페이스바로 어절이 끝날 때 사전 밖 어절을 교정한다. */
     private fun maybeAutoCorrect(ic: InputConnection): Correction? {
@@ -988,6 +979,11 @@ class YeonfeelImeService : InputMethodService() {
         }
         dropCorrection()
         if (ic == null || replacement == null) return
+        applyRevert(ic, made, span, replacement, tail)
+    }
+
+    /** 커서 앞 [span]글자를 [replacement]로 바꿔 교정을 되돌리고, 되돌린 어절을 기억한다. [tail]은 이어 친 꼬리 길이. */
+    private fun applyRevert(ic: InputConnection, made: Correction, span: Int, replacement: String, tail: Int) {
         ic.beginBatchEdit()
         deleteBefore(ic, span)
         commit(ic, replacement)
@@ -1034,12 +1030,7 @@ class YeonfeelImeService : InputMethodService() {
             val replacement = made.revertText(ic.getTextBeforeCursor(made.spanLength(0), 0), 0)
             if (replacement != null) {
                 dropCorrection()
-                ic.beginBatchEdit()
-                deleteBefore(ic, made.spanLength(0))
-                commit(ic, replacement)
-                ic.endBatchEdit()
-                typedRun.reset()
-                keepWord(made.original)
+                applyRevert(ic, made, made.spanLength(0), replacement, tail = 0)
                 return
             }
         }
@@ -1269,9 +1260,7 @@ class YeonfeelImeService : InputMethodService() {
             KeyType.SPACE -> {
                 symbolCycle = null
                 // 천지인 옵션: 조합 중 첫 스페이스바는 조합만 끊는다 (앱 입력과 같게).
-                if (settings.chunjiinSpaceCommits && mode == LayoutMode.KOREAN &&
-                    settings.koreanLayout == KoreanLayoutType.CHUNJIIN && translateBuffer.isComposing
-                ) {
+                if (spaceEndsComposition(translateBuffer.isComposing)) {
                     translateBuffer.flushComposer()
                 } else if (!translateBuffer.inputChar(' ')) {
                     onTranslateSourceFull()
@@ -1425,10 +1414,9 @@ class YeonfeelImeService : InputMethodService() {
      */
     private fun translationRegionIntact(ic: InputConnection): Boolean {
         if (translateRequests.shownSource == null) return true
-        val sent = selection.composing
-        val moved = !selection.compositionDropped && sent.isNotEmpty() &&
-            ic.getTextBeforeCursor(sent.length, 0)?.let { it.toString() != sent } == true
-        if (!selection.compositionDropped && !moved) return true
+        val state = selection.checkComposition { n -> ic.getTextBeforeCursor(n, 0) }
+        if (state == SelectionTracker.CompositionState.INTACT) return true
+        val moved = state == SelectionTracker.CompositionState.MOVED
         ic.finishComposingText()
         selection.abandonComposition(cursorKnown = !moved)
         translateRequests.reset()

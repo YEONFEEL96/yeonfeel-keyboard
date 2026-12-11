@@ -89,6 +89,31 @@ class SelectionTracker {
         if (!cursorKnown) setExpected(-1, -1)
     }
 
+    /** [checkComposition]의 결과. */
+    enum class CompositionState {
+        /** 보낸 조합이 아직 커서 바로 앞에 있다 — 보낸 조합이 없거나 앱이 답하지 않은 경우 포함. */
+        INTACT,
+
+        /** 앱이 제자리에서 조합 영역을 닫았다 — 쓴 글자는 커서 앞에 그대로 있다. */
+        DROPPED,
+
+        /** 커서 앞 글이 보낸 조합 문자열과 다르다 — 커서가 옮겨졌다. */
+        MOVED,
+    }
+
+    /**
+     * 앱의 조합 영역이 아직 커서 바로 앞에 있는지 확인한다. [textBeforeCursor]는 커서 앞
+     * n글자를 돌려준다 (입력 연결의 getTextBeforeCursor). 소실이 이미 표시됐거나 보낸 조합이
+     * 없으면 앱에 묻지 않는다. 앱이 답하지 않으면(null) 그대로 있다고 본다.
+     */
+    fun checkComposition(textBeforeCursor: (Int) -> CharSequence?): CompositionState {
+        if (compositionDropped) return CompositionState.DROPPED
+        val sent = composing
+        if (sent.isEmpty()) return CompositionState.INTACT
+        val before = textBeforeCursor(sent.length) ?: return CompositionState.INTACT
+        return if (before.toString() != sent) CompositionState.MOVED else CompositionState.INTACT
+    }
+
     fun onUpdate(
         oldSelStart: Int,
         oldSelEnd: Int,
