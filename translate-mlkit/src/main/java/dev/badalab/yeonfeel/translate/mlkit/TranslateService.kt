@@ -19,7 +19,7 @@ import dev.badalab.yeonfeel.translate.protocol.TranslateResponse
 
 /**
  * 키보드 전용 번역 서비스 ([TranslateProtocol] 참고). 매니페스트에서 서명 권한
- * [TranslateProtocol.PERMISSION]으로 보호돼, 같은 키로 서명한 앱만 바인드해 Messenger를 얻는다.
+ * `dev.badalab.yeonfeel.permission.TRANSLATE`로 보호돼, 같은 키로 서명한 앱만 바인드해 Messenger를 얻는다.
  *
  * 메시지는 메인 스레드에서 처리한다 — ML Kit Task 리스너도 메인 스레드에서 불린다.
  * 요청마다 응답은 정확히 한 번 보낸다(서비스가 끝나면 보내지 않는다). 원문·번역문은 로그에 남기지 않는다.

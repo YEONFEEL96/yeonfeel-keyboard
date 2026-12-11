@@ -15,14 +15,7 @@ object GeminiPrompt {
         "Translate the text between <text> tags from ${source.englishName} to ${target.englishName}. " +
             "Reply with only the ${target.englishName} translation: no explanations, notes, " +
             "quotes, or tags. Keep line breaks, emoji, names, and punctuation style.\n" +
-            "<text>\n${truncate(text)}\n</text>"
-
-    /** [MAX_INPUT_CHARS]를 넘는 입력만 자르되 서로게이트 쌍(이모지 등)을 반으로 가르지 않는다. */
-    internal fun truncate(text: String): String {
-        if (text.length <= MAX_INPUT_CHARS) return text
-        val end = if (text[MAX_INPUT_CHARS - 1].isHighSurrogate()) MAX_INPUT_CHARS - 1 else MAX_INPUT_CHARS
-        return text.substring(0, end)
-    }
+            "<text>\n$text\n</text>"
 
     /**
      * 모델이 지시를 어기고 덧붙인 흔한 꾸밈을 걷어낸다 — 앞뒤 공백, 되돌려준 태그,

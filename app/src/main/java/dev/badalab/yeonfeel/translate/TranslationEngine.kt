@@ -237,10 +237,9 @@ internal class TimeoutBackend(
     }
 }
 
-/** 엔진을 쓸 수 없는 경우 (OS 버전 부족). 모든 요청에 [reason]으로 답한다. */
-private class UnavailableBackend(
-    private val reason: TranslationResult.Reason = TranslationResult.Reason.ENGINE_UNAVAILABLE,
-) : TranslationBackend {
+/** 엔진을 쓸 수 없는 경우 (OS 버전 부족). 모든 요청에 [TranslationResult.Reason.ENGINE_UNAVAILABLE]로 답한다. */
+private class UnavailableBackend : TranslationBackend {
+    private val reason = TranslationResult.Reason.ENGINE_UNAVAILABLE
     private var closed = false
 
     override fun translate(

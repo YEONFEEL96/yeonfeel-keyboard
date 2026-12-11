@@ -57,9 +57,6 @@ class TouchStatsStore(context: Context) {
         if (unsavedCount > 0) persist()
     }
 
-    @Synchronized
-    fun all(): List<Sample> = samples.values.flatten()
-
     /** 특정 자판(보드)의 타점만 돌려준다 — 자판별로 키 위치가 달라 섞으면 안 된다. */
     @Synchronized
     fun forBoard(board: String): List<Sample> =

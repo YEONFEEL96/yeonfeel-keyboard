@@ -34,7 +34,7 @@ class NaratgulComposer : KoreanComposer {
             jamo == KEY_ADD_STROKE -> applyTransform(STROKE_MAP)
             jamo == KEY_DOUBLE -> applyTransform(DOUBLE_MAP)
             // 롱프레스 쌍자음처럼 기본 키 밖의 자음도 자음으로 처리한다.
-            !HangulTables.isVowel(jamo) -> inputConsonant(jamo, withinTap)
+            !HangulTables.isVowel(jamo) -> inputConsonant(jamo)
             else -> inputVowelKey(jamo, withinTap)
         }
         lastKey = jamo
@@ -61,8 +61,7 @@ class NaratgulComposer : KoreanComposer {
         return HangulComposer.Result("", composed())
     }
 
-    private fun inputConsonant(c: Char, withinTap: Boolean): HangulComposer.Result {
-        // 나랏글 자음 키에는 연타 동작이 없어 withinTap은 쓰지 않는다.
+    private fun inputConsonant(c: Char): HangulComposer.Result {
         return when {
             cho == null && jung == null -> {
                 cho = c
@@ -195,8 +194,6 @@ class NaratgulComposer : KoreanComposer {
         /** 쌍자음 키. */
         const val KEY_DOUBLE = '\uE001'
 
-        private const val CONSONANT_KEYS = "ㄱㄴㄹㅁㅅㅇ"
-
         /** 획추가: 자음 거센소리 사이클 + 모음 이중모음 토글. */
         private val STROKE_MAP = mapOf(
             'ㄱ' to 'ㅋ', 'ㅋ' to 'ㄱ',
@@ -235,9 +232,5 @@ class NaratgulComposer : KoreanComposer {
                 ('ㅘ' to 'ㅣ') to 'ㅙ',
                 ('ㅝ' to 'ㅣ') to 'ㅞ',
             )
-
-        fun isNaratgulKey(ch: Char): Boolean =
-            ch == KEY_ADD_STROKE || ch == KEY_DOUBLE ||
-                ch in CONSONANT_KEYS || ch == 'ㅏ' || ch == 'ㅗ' || ch == 'ㅣ' || ch == 'ㅡ'
     }
 }

@@ -43,7 +43,6 @@ class TranslationSettingsLogicTest {
             Availability.DOWNLOADING to EngineStatus.DOWNLOADING,
             Availability.LANGUAGE_UNSUPPORTED to EngineStatus.LANGUAGE_UNSUPPORTED,
             Availability.UNAVAILABLE to EngineStatus.NOT_ON_THIS_PHONE,
-            Availability.ADDON_NOT_INSTALLED to EngineStatus.ADDON_NOT_INSTALLED,
             Availability.UNKNOWN to EngineStatus.UNKNOWN,
         )
         assertEquals(Availability.entries.toSet(), expected.keys)

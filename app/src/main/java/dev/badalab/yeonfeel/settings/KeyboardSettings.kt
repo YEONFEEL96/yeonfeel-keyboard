@@ -389,7 +389,6 @@ class KeyboardSettings(context: Context) {
         const val SPLIT_GAP_DEFAULT = 45
         const val SPLIT_GAP_MIN = 10
         const val SPLIT_GAP_MAX = 120
-        const val MARGIN_TOP_MAX = 60
         const val MARGIN_BOTTOM_MAX = 100
         const val MARGIN_BOTTOM_DEFAULT = 12
         const val MULTI_TAP_DELAY_MIN = 100

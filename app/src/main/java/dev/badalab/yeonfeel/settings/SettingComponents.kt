@@ -764,8 +764,7 @@ class SettingComponents(private val activity: Activity) {
 
     /** 라디오 행들을 상호 배타로 묶는다. 선택 시 [onSelect]가 호출된다. */
     fun <T> bindRadioGroup(rows: Map<T, View>, onSelect: (T) -> Unit) {
-        fun radioOf(row: View): RadioButton =
-            row as? RadioButton ?: (row as android.view.ViewGroup).getChildAt(0) as RadioButton
+        fun radioOf(row: View): RadioButton = (row as android.view.ViewGroup).getChildAt(0) as RadioButton
         rows.forEach { (value, row) ->
             row.setOnClickListener {
                 rows.values.forEach { radioOf(it).isChecked = it === row }

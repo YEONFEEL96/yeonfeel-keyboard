@@ -313,9 +313,7 @@ class ChunjiinComposer : KoreanComposer {
     }
 
     companion object {
-        const val KEY_I = 'ㅣ'
         const val KEY_ARAEA = 'ㆍ'
-        const val KEY_EU = 'ㅡ'
 
         private const val VOWEL_TOKENS = "ㅣㆍㅡ"
 
@@ -357,8 +355,5 @@ class ChunjiinComposer : KoreanComposer {
 
         /** 아직 모음이 아니지만 이어질 수 있는 중간 상태. */
         private val INTERMEDIATES = setOf("ㆍ", "ㆍㆍ")
-
-        fun isChunjiinKey(ch: Char): Boolean =
-            ch == KEY_ARAEA || ch == KEY_I || ch == KEY_EU || GROUPS.containsKey(ch)
     }
 }

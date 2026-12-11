@@ -3,7 +3,7 @@
 - assets/ko_freq.txt  : 교정 후보 (빈도 >= MIN_CANDIDATE)
 - assets/ko_known.bloom: 알려진 어절 보호용 블룸 필터 (오탐은 '교정 안 함' 방향)
 표준어에 없는 표기(됬·됀·괜찬- 등)는 둘 다에서 뺀다. 저장소 루트에서 실행한다."""
-import re, math, sys
+import re, sys
 
 # 원본: https://github.com/hermitdave/FrequencyWords
 #   content/2018/ko/ko_full.txt (CC BY-SA 4.0)

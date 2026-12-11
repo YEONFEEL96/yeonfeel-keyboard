@@ -4,7 +4,8 @@ package dev.badalab.yeonfeel.translate.protocol
  * 키보드 ↔ ML Kit 애드온 번역 IPC 프로토콜 (Messenger + Bundle).
  *
  * - 키보드는 명시적 인텐트([ADDON_PACKAGE]/[SERVICE_CLASS])로 애드온의 서비스에 바인드한다.
- *   서비스는 서명 권한 [PERMISSION]으로 보호돼 같은 키로 서명한 앱(키보드)만 바인드할 수 있다.
+ *   서비스는 서명 권한 `dev.badalab.yeonfeel.permission.TRANSLATE`로 보호돼 같은 키로 서명한 앱(키보드)만
+ *   바인드할 수 있다. 두 앱 매니페스트에 protectionLevel="signature"로 선언한다.
  * - 요청: `what` = [MSG_TRANSLATE], `arg1` = 요청 번호, `replyTo` = 키보드의 응답 Messenger,
  *   `data` = [TranslateRequest.encode]로 채운 Bundle.
  * - 응답: `what` = [MSG_RESULT], `arg1` = 같은 요청 번호, `data` = [TranslateResponse.encode].
@@ -21,9 +22,6 @@ object TranslateProtocol {
 
     const val ADDON_PACKAGE = "dev.badalab.yeonfeel.translate.mlkit"
     const val SERVICE_CLASS = "dev.badalab.yeonfeel.translate.mlkit.TranslateService"
-
-    /** 서비스 바인드 권한. 두 앱 매니페스트에 protectionLevel="signature"로 선언한다. */
-    const val PERMISSION = "dev.badalab.yeonfeel.permission.TRANSLATE"
 
     const val MSG_TRANSLATE = 1
     const val MSG_RESULT = 2

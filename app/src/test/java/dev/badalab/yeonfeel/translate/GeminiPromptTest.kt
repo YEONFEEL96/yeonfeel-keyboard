@@ -1,7 +1,6 @@
 package dev.badalab.yeonfeel.translate
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,31 +20,6 @@ class GeminiPromptTest {
         val prompt = GeminiPrompt.build("hi", TranslationLanguage.ENGLISH, TranslationLanguage.CHINESE)
 
         assertTrue(prompt.contains("from English to Simplified Chinese"))
-    }
-
-    @Test
-    fun `입력은 최대 길이로 자른다`() {
-        val long = "가".repeat(GeminiPrompt.MAX_INPUT_CHARS + 500)
-        val prompt = GeminiPrompt.build(long, TranslationLanguage.KOREAN, TranslationLanguage.ENGLISH)
-
-        assertTrue(prompt.contains("가".repeat(GeminiPrompt.MAX_INPUT_CHARS) + "\n</text>"))
-        assertFalse(prompt.contains("가".repeat(GeminiPrompt.MAX_INPUT_CHARS + 1)))
-    }
-
-    @Test
-    fun `최대 길이 안의 입력은 그대로 둔다`() {
-        val exact = "a".repeat(GeminiPrompt.MAX_INPUT_CHARS)
-
-        assertEquals(exact, GeminiPrompt.truncate(exact))
-    }
-
-    @Test
-    fun `자르는 위치가 이모지 중간이면 이모지 앞에서 자른다`() {
-        val text = "a".repeat(GeminiPrompt.MAX_INPUT_CHARS - 1) + "😀" + "b"
-        val cut = GeminiPrompt.truncate(text)
-
-        assertEquals("a".repeat(GeminiPrompt.MAX_INPUT_CHARS - 1), cut)
-        assertFalse(cut.last().isHighSurrogate())
     }
 
     @Test
