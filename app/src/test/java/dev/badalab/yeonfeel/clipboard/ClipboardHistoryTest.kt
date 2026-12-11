@@ -61,4 +61,33 @@ class ClipboardHistoryTest {
         history.clear()
         assertTrue(history.entries(0).isEmpty())
     }
+
+    @Test
+    fun `되찾은 항목은 지금 이력 뒤에 붙고 같은 텍스트는 한 번만 남는다`() {
+        val history = ClipboardHistory()
+        history.add("새것", false, 2)
+        history.add("겹침", false, 3)
+
+        history.merge(
+            listOf(
+                ClipboardHistory.Entry("겹침", 1, pinned = true),
+                ClipboardHistory.Entry("옛것", 0),
+            ),
+        )
+
+        val entries = history.entries(10)
+        assertEquals(listOf("겹침", "새것", "옛것"), entries.map { it.text })
+        assertTrue(entries.first { it.text == "겹침" }.pinned)
+        assertEquals(3L, entries.first { it.text == "겹침" }.addedAt)
+    }
+
+    @Test
+    fun `합친 결과가 최대 개수를 넘으면 고정 안 된 뒤쪽 항목부터 버린다`() {
+        val merged = ClipboardHistory.mergeEntries(
+            primary = listOf(ClipboardHistory.Entry("a", 3), ClipboardHistory.Entry("b", 2)),
+            extra = listOf(ClipboardHistory.Entry("c", 1, pinned = true), ClipboardHistory.Entry("d", 0)),
+            maxItems = 3,
+        )
+        assertEquals(listOf("a", "b", "c"), merged.map { it.text })
+    }
 }
