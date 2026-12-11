@@ -1,6 +1,7 @@
 package dev.badalab.yeonfeel.debug
 
 import android.content.Context
+import dev.badalab.yeonfeel.writeAtomically
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -153,14 +154,14 @@ class TouchStatsStore(context: Context) {
      */
     private fun persist() {
         runCatching {
-            tmpFile.bufferedWriter().use { writer ->
-                samples.values.shuffled().forEach { list ->
-                    list.forEach { writer.appendLine(lineOf(it)) }
+            val written = writeAtomically(file, tmpFile) { tmp ->
+                tmp.bufferedWriter().use { writer ->
+                    samples.values.shuffled().forEach { list ->
+                        list.forEach { writer.appendLine(lineOf(it)) }
+                    }
                 }
             }
-            if (tmpFile.renameTo(file) || (file.delete() && tmpFile.renameTo(file))) {
-                loadedMtime = file.lastModified()
-            }
+            if (written) loadedMtime = file.lastModified()
         }
         unsavedCount = 0
     }

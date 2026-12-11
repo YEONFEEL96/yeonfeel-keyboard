@@ -17,21 +17,7 @@ android {
         versionName = "1.0.0"
     }
 
-    // 키보드(:app)와 같은 키로 서명해야 서명 권한으로 서로 연결된다. 릴리스 키스토어는 저장소 밖
-    // (~/.gradle/gradle.properties)에서 읽고, 없으면 두 앱 모두 같은 디버그 키로 대체된다.
-    val releaseStoreFile = providers.gradleProperty("YEONFEEL_RELEASE_STORE_FILE").orNull
-
-    signingConfigs {
-        if (releaseStoreFile != null) {
-            create("release") {
-                storeFile = file(releaseStoreFile)
-                storePassword = providers.gradleProperty("YEONFEEL_RELEASE_STORE_PASSWORD").get()
-                keyAlias = providers.gradleProperty("YEONFEEL_RELEASE_KEY_ALIAS").get()
-                keyPassword = providers.gradleProperty("YEONFEEL_RELEASE_KEY_PASSWORD").get()
-            }
-        }
-    }
-
+    // 릴리스 서명은 루트 build.gradle.kts에서 모든 앱 모듈에 같은 키로 건다.
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -39,11 +25,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = if (releaseStoreFile != null) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
         }
     }
 

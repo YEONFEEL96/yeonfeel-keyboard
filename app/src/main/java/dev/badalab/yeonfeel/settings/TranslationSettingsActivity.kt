@@ -69,7 +69,6 @@ class TranslationSettingsActivity : Activity() {
         settings = KeyboardSettings(this)
         geminiBlock = GeminiBlockFlag(this, settings)
         title = getString(R.string.translate_menu)
-        buildUi()
     }
 
     override fun onResume() {

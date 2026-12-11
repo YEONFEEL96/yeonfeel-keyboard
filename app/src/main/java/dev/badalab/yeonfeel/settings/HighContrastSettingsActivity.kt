@@ -2,7 +2,6 @@ package dev.badalab.yeonfeel.settings
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -103,7 +102,7 @@ class HighContrastSettingsActivity : Activity() {
     }
 
     private fun buildStyleTile(ui: SettingComponents, style: HighContrastStyle, label: String): View {
-        val theme = KeyboardTheme.of(resolveDark(), highContrast = true, style = style)
+        val theme = KeyboardTheme.of(SettingComponents.resolveDark(this, settings.themeMode), highContrast = true, style = style)
         val selected = settings.highContrastStyle == style
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -134,14 +133,6 @@ class HighContrastSettingsActivity : Activity() {
 
     private fun applySectionsState(enabled: Boolean, animate: Boolean) =
         SettingComponents.setSectionsEnabled(sections, enabled, animate)
-
-    private fun resolveDark(): Boolean = when (settings.themeMode) {
-        ThemeMode.DARK -> true
-        ThemeMode.LIGHT -> false
-        ThemeMode.SYSTEM ->
-            resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
-                Configuration.UI_MODE_NIGHT_YES
-    }
 
     /** 실제 키캡 3개를 해당 팔레트로 그리는 미리보기 타일. */
     @SuppressLint("ViewConstructor")

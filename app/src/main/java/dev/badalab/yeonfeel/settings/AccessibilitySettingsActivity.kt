@@ -14,7 +14,6 @@ class AccessibilitySettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         settings = KeyboardSettings(this)
         title = getString(R.string.settings_accessibility)
-        buildUi()
     }
 
     override fun onResume() {

@@ -14,7 +14,6 @@ class SymbolSettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         settings = KeyboardSettings(this)
         title = getString(R.string.symbol_menu)
-        buildUi()
     }
 
     override fun onResume() {

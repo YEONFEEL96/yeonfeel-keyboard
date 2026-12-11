@@ -14,7 +14,6 @@ class GestureFeedbackActivity : Activity() {
         super.onCreate(savedInstanceState)
         settings = KeyboardSettings(this)
         title = getString(R.string.gesture_feedback_menu)
-        buildUi()
     }
 
     override fun onResume() {

@@ -14,7 +14,6 @@ class DebugSettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         settings = KeyboardSettings(this)
         title = getString(R.string.debug_menu)
-        buildUi()
     }
 
     override fun onResume() {
@@ -35,22 +34,7 @@ class DebugSettingsActivity : Activity() {
                 }.joinToString(" · ").ifEmpty { null },
                 checked = settings.touchCorrectionEnabled,
                 onToggle = { checked, view ->
-                    if (checked && !settings.touchStatsEnabled) {
-                        // 보정은 타점 수집이 재료 — 함께 켤지 확인받는다.
-                        view.isChecked = false
-                        ui.confirmBottom(
-                            title = getString(R.string.debug_touch_correction),
-                            message = getString(R.string.debug_touch_correction_dialog_message),
-                            confirmLabel = getString(R.string.debug_touch_correction_dialog_confirm),
-                            cancelLabel = getString(R.string.clipboard_cancel),
-                        ) {
-                            settings.touchCorrectionEnabled = true
-                            settings.touchStatsEnabled = true
-                            buildUi()
-                        }
-                    } else {
-                        settings.touchCorrectionEnabled = checked
-                    }
+                    toggleTouchCorrection(ui, settings, checked, view, onBothEnabled = ::buildUi)
                 },
                 onOpen = { startActivity(Intent(this, TouchCorrectionActivity::class.java)) },
             ),

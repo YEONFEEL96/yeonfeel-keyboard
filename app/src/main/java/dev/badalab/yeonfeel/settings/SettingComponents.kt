@@ -22,14 +22,7 @@ class SettingComponents(private val activity: Activity) {
     private val density = activity.resources.displayMetrics.density
 
     init {
-        val dark = when (KeyboardSettings(activity).themeMode) {
-            ThemeMode.DARK -> true
-            ThemeMode.LIGHT -> false
-            ThemeMode.SYSTEM ->
-                activity.resources.configuration.uiMode and
-                    android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
-                    android.content.res.Configuration.UI_MODE_NIGHT_YES
-        }
+        val dark = resolveDark(activity, KeyboardSettings(activity).themeMode)
         applyPalette(dark)
         // 창 배경을 팔레트 색으로 칠해 화면 전환 시 흰 플래시와 밝은 기본 배경을 없앤다.
         activity.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(BG))
@@ -775,6 +768,16 @@ class SettingComponents(private val activity: Activity) {
 
     companion object {
         private const val ROOT_TAG = "setting_root"
+
+        /** 테마 설정이 다크인지. 시스템 따름이면 [context]의 야간 모드를 본다. */
+        fun resolveDark(context: android.content.Context, themeMode: ThemeMode): Boolean = when (themeMode) {
+            ThemeMode.DARK -> true
+            ThemeMode.LIGHT -> false
+            ThemeMode.SYSTEM ->
+                context.resources.configuration.uiMode and
+                    android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
 
         /** 마스터 스위치 하위 섹션을 흐리게/터치 차단 상태로 전환한다. */
         fun setSectionsEnabled(sections: List<View>, enabled: Boolean, animate: Boolean) {
