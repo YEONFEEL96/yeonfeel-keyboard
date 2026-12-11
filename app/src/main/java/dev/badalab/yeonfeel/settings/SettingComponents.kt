@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -104,9 +105,11 @@ class SettingComponents(private val activity: Activity) {
      */
     fun show(custom: View? = null) {
         if (custom != null) {
+            applyWordLineBreak(custom)
             activity.setContentView(custom)
             return
         }
+        applyWordLineBreak(column)
         val content = activity.findViewById<android.view.ViewGroup>(android.R.id.content)
         val existing = content.findViewWithTag<ScrollView>(ROOT_TAG)
         if (existing == null) {
@@ -676,6 +679,8 @@ class SettingComponents(private val activity: Activity) {
             setPadding(0, dp(8), 0, dp(14))
         })
 
+        applyWordLineBreak(content)
+
         fun dialogButton(label: String, color: Int, onClick: () -> Unit) = TextView(activity).apply {
             text = label
             textSize = 15f
@@ -724,8 +729,11 @@ class SettingComponents(private val activity: Activity) {
         dialog.show()
     }
 
-    /** 라디오 항목 행. 터치는 행이 받고 라디오 버튼은 상태 표시만 한다 (효과가 행 전체를 덮도록). */
-    fun radioRow(label: CharSequence, checked: Boolean): View {
+    /**
+     * 라디오 항목 행. 터치는 행이 받고 라디오 버튼은 상태 표시만 한다 (효과가 행 전체를 덮도록).
+     * [trailing]은 행 오른쪽 끝에 둔다.
+     */
+    fun radioRow(label: CharSequence, checked: Boolean, trailing: View? = null): View {
         val radio = RadioButton(activity).apply {
             text = label
             textSize = 17f
@@ -734,12 +742,9 @@ class SettingComponents(private val activity: Activity) {
             buttonTintList = ColorStateList.valueOf(ACCENT)
             // RadioButton은 패딩을 무시하고 버튼 드로어블을 뷰 왼쪽 끝에 그리므로
             // 마진으로 카드 안 좌우 여백을 맞춘다.
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(20)
-                marginEnd = dp(20)
+                marginEnd = if (trailing == null) dp(20) else 0
             }
             minHeight = dp(ROW_MIN_HEIGHT)
             setPadding(dp(8), dp(ROW_V_PAD), dp(12), dp(ROW_V_PAD))
@@ -749,11 +754,25 @@ class SettingComponents(private val activity: Activity) {
             background = null
         }
         return LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             addView(radio)
+            trailing?.let(::addView)
             addPressEffect(this)
         }
     }
+
+    /** 행 오른쪽 끝에 두는 아이콘 버튼. 행과 따로 눌린다. */
+    fun trailingIcon(icon: Int, description: String, onClick: () -> Unit): View =
+        android.widget.ImageView(activity).apply {
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(ACCENT)
+            contentDescription = description
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(8) }
+            setOnClickListener { onClick() }
+            addPressEffect(this, cornerDp = 24)
+        }
 
     /** 라디오 행들을 상호 배타로 묶는다. 선택 시 [onSelect]가 호출된다. */
     fun <T> bindRadioGroup(rows: Map<T, View>, onSelect: (T) -> Unit) {
@@ -789,6 +808,17 @@ class SettingComponents(private val activity: Activity) {
                     section.alpha = target
                 }
                 setEnabledDeep(section, enabled)
+            }
+        }
+
+        /** 한국어가 낱말 중간에서 줄이 바뀌지 않게, 띄어쓰기 단위로 줄을 바꾼다 (Android 13 이상). */
+        private fun applyWordLineBreak(view: View) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+            if (view is TextView) {
+                view.lineBreakWordStyle = android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
+            }
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) applyWordLineBreak(view.getChildAt(i))
             }
         }
 

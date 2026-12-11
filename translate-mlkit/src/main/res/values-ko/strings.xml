@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="addon_app_name">연필키보드 ML Kit 애드온</string>
-    <string name="addon_intro">연필키보드에 ML Kit 번역 엔진을 더하는 앱입니다. 키보드의 번역 설정에서 번역 엔진을 ML Kit으로 고르면 사용할 수 있어요.</string>
-    <string name="addon_privacy">번역은 이 기기 안에서 이루어집니다. 네트워크는 언어 모델(언어당 약 30MB)을 내려받을 때만 쓰며, 연필키보드에서 번역할 때는 Wi-Fi에서만 내려받아요. 번역 설정의 시험 번역은 모바일 데이터로도 내려받을 수 있어요.</string>
-    <string name="addon_models_title">내려받은 언어 모델</string>
-    <string name="addon_models_empty">아직 내려받은 언어 모델이 없습니다. 언어를 처음 번역할 때 내려받아요.</string>
+    <string name="addon_intro">연필키보드에 ML Kit 번역 기능을 추가하는 앱입니다. 키보드 번역 설정에서 엔진을 ML Kit으로 선택하면 사용할 수 있습니다.</string>
+    <string name="addon_privacy">번역은 기기에서 처리됩니다. 언어당 약 30MB의 언어 모델을 다운로드할 때만 네트워크를 사용합니다. 연필키보드에서는 Wi-Fi로만 다운로드하며, 설정의 번역 테스트에서는 모바일 데이터도 사용할 수 있습니다.</string>
+    <string name="addon_models_title">다운로드한 언어 모델</string>
+    <string name="addon_models_empty">다운로드한 언어 모델이 없습니다. 언어를 처음 번역할 때 다운로드됩니다.</string>
     <string name="addon_models_loading">언어 모델을 확인하는 중…</string>
-    <string name="addon_models_error">언어 모델 목록을 읽지 못했습니다.</string>
+    <string name="addon_models_error">언어 모델 목록을 불러오지 못했습니다.</string>
     <string name="addon_model_delete">삭제</string>
-    <string name="addon_model_delete_confirm">%1$s 언어 모델을 삭제할까요? 이 언어를 다음에 번역할 때 다시 내려받습니다.</string>
+    <string name="addon_model_delete_confirm">%1$s 언어 모델을 삭제할까요? 다음에 이 언어를 번역할 때 다시 다운로드됩니다.</string>
     <string name="addon_model_delete_failed">%1$s 언어 모델을 삭제하지 못했습니다.</string>
     <string name="addon_cancel">취소</string>
 </resources>

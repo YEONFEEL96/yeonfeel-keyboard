@@ -111,7 +111,15 @@ class TranslationSettingsActivity : Activity() {
         ui.caption(getString(R.string.translate_engine_caption))
         val radios = linkedMapOf<TranslationEngine, View>()
         TranslationEngine.entries.forEach { engine ->
-            radios[engine] = ui.radioRow(engineLabel(engine), engine == selected)
+            // 애드온이 없으면 ML Kit 행 오른쪽 끝의 아이콘으로 받는다.
+            val download = if (engine == TranslationEngine.MLKIT && addonMissing) {
+                ui.trailingIcon(R.drawable.ic_icon_download, getString(R.string.translate_addon_download)) {
+                    confirmAddonDownload(ui)
+                }
+            } else {
+                null
+            }
+            radios[engine] = ui.radioRow(engineLabel(engine), engine == selected, download)
         }
         ui.bindRadioGroup(radios) { engine ->
             if (settings.translationEngine == engine) return@bindRadioGroup
@@ -120,13 +128,13 @@ class TranslationSettingsActivity : Activity() {
             testMessage = null
             buildUi()
         }
-        val engineRows = radios.values.toMutableList()
-        if (addonMissing) {
-            engineRows += ui.textRow(
-                getString(R.string.translate_addon_download),
-                getString(R.string.translate_addon_download_desc),
-            ) { openUrl(getString(R.string.github_releases_url)) }
+        // 이 휴대폰에 없는 엔진은 흐리게 두고 고를 수 없게 한다.
+        radios.forEach { (engine, row) ->
+            if (engineStatus(engine) == EngineStatus.NOT_ON_THIS_PHONE) {
+                SettingComponents.setSectionsEnabled(listOf(row), enabled = false, animate = false)
+            }
         }
+        val engineRows = radios.values.toMutableList()
         if (geminiBlocked) {
             engineRows += ui.textRow(
                 getString(R.string.translate_gemini_retry),
@@ -167,9 +175,21 @@ class TranslationSettingsActivity : Activity() {
     /** "엔진 이름 / 한 줄 설명 / 상태" — 설명·상태는 작은 글씨·보조색으로. */
     private fun engineLabel(engine: TranslationEngine): CharSequence {
         val text = SpannableStringBuilder(engineName(this, engine))
+        val status = engineStatus(engine)
+        // 이 휴대폰에 없는 엔진은 상태 줄 대신 제목 옆 태그로 알린다.
+        val tagged = status == EngineStatus.NOT_ON_THIS_PHONE
+        if (tagged) {
+            val tagStart = text.length
+            text.append(getString(statusRes(status)))
+            val tag = TagSpan(SettingComponents.SUB_TEXT, SettingComponents.DIVIDER_STRONG, resources.displayMetrics.density)
+            text.setSpan(tag, tagStart, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
         val start = text.length
         text.append('\n').append(getString(engineDescRes(engine)))
-        text.append('\n').append(getString(statusRes(engineStatus(engine))))
+        // 애드온이 없을 때는 행 오른쪽의 다운로드 아이콘이 알리므로 상태 줄을 두지 않는다.
+        if (!tagged && status != EngineStatus.ADDON_NOT_INSTALLED) {
+            text.append('\n').append(getString(statusRes(status)))
+        }
         text.setSpan(RelativeSizeSpan(0.76f), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         text.setSpan(ForegroundColorSpan(SettingComponents.SUB_TEXT), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         return text
@@ -181,6 +201,16 @@ class TranslationSettingsActivity : Activity() {
         addonInstalled = addonInstalled,
         geminiBlocked = geminiBlocked,
     )
+
+    /** 애드온 APK를 브라우저로 받는다. 받은 뒤 설치는 Android 설치 화면이 맡는다. */
+    private fun confirmAddonDownload(ui: SettingComponents) {
+        ui.confirmBottom(
+            title = getString(R.string.translate_addon_dialog_title),
+            message = getString(R.string.translate_addon_dialog_message),
+            confirmLabel = getString(R.string.translate_addon_dialog_confirm),
+            cancelLabel = getString(R.string.clipboard_cancel),
+        ) { openUrl(getString(R.string.addon_download_url)) }
+    }
 
     /** 애드온이 설치돼 있고 키보드와 같은 키로 서명됐는지. 이름만 같은 앱은 설치되지 않은 것으로 본다. */
     private fun isAddonInstalled(): Boolean = AddonTranslationBackend.isTrustedAddonInstalled(this)
