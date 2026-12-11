@@ -11,14 +11,12 @@ import dev.badalab.yeonfeel.hangul.HangulTables.canBeJong
  * 조합 중인 글자(composing)와 확정된 글자(commit)를 분리해 돌려주므로,
  * IME 쪽에서는 InputConnection의 composing region으로 그대로 매핑하면 된다.
  */
-class HangulComposer : KoreanComposer {
+class HangulComposer : SyllableComposer() {
 
     /** 한 번의 입력이 만들어 낸 결과. [commit]은 확정 문자열, [composing]은 조합 중 문자열. */
     data class Result(val commit: String, val composing: String)
 
-    private var cho: Char? = null // 초성 (호환 자모)
     private var jung: String = "" // 중성 키 입력 1~2타
-    private var jong: String = "" // 종성 키 입력 1~2타
 
     /** 단모음 자판용: 같은 모음 연타로 이중모음을 만든다 (ㅏㅏ→ㅑ). */
     var doubleTapIotation: Boolean = false
@@ -176,15 +174,7 @@ class HangulComposer : KoreanComposer {
                 }
             }
             // 받침 있는 상태: 도깨비불 — 마지막 받침이 다음 글자 초성으로 이동
-            else -> {
-                val moving = jong.last()
-                jong = jong.dropLast(1)
-                val committed = composed()
-                reset()
-                cho = moving
-                jung = v.toString()
-                Result(committed, composed())
-            }
+            else -> moveFinalToNextSyllable { jung = v.toString() }
         }
     }
 
@@ -218,7 +208,7 @@ class HangulComposer : KoreanComposer {
         lastKey = null
     }
 
-    private fun composed(): String {
+    override fun composed(): String {
         val c = cho
         return when {
             c == null && jung.isEmpty() -> ""
@@ -238,12 +228,6 @@ class HangulComposer : KoreanComposer {
 
     private fun jungChar(): Char =
         if (jung.length == 2) combineVowel(jung[0], jung[1])!! else jung[0]
-
-    private fun jongChar(): Char? = when (jong.length) {
-        0 -> null
-        1 -> jong[0]
-        else -> JONG_COMBINE.getValue(jong[0] to jong[1])
-    }
 
     companion object {
         private val DOUBLE_CONSONANT = mapOf(

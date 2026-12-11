@@ -173,6 +173,13 @@ class TenKeyComposerTest {
     }
 
     @Test
+    fun `천지인 - 겹받침과 도깨비불`() {
+        // 일 + ㄱ → 읽, 이어서 ㅓ가 오면 마지막 ㄱ만 다음 글자로 넘어간다
+        assertEquals("읽", typeFast(ChunjiinComposer(), "ㅇㅣㄴㄴㄱ"))
+        assertEquals("일거", typeFast(ChunjiinComposer(), "ㅇㅣㄴㄴㄱㆍㅣ"))
+    }
+
+    @Test
     fun `천지인 - 복합 모음`() {
         assertEquals("왜", typeSlow(ChunjiinComposer(), "ㅇㆍㅡㅣㆍㅣ"))
         assertEquals("의", typeSlow(ChunjiinComposer(), "ㅇㅡㅣ"))
@@ -221,5 +228,13 @@ class TenKeyComposerTest {
     fun `나랏글 - 받침과 도깨비불`() {
         assertEquals("간", typeSlow(NaratgulComposer(), "ㄱㅏㄴ"))
         assertEquals("가나", typeSlow(NaratgulComposer(), "ㄱㅏㄴㅏ"))
+    }
+
+    @Test
+    fun `나랏글 - 겹받침과 도깨비불`() {
+        assertEquals("읽", typeSlow(NaratgulComposer(), "ㅇㅣㄹㄱ"))
+        assertEquals("일가", typeSlow(NaratgulComposer(), "ㅇㅣㄹㄱㅏ"))
+        assertEquals("값", typeSlow(NaratgulComposer(), "ㄱㅏㅁ${stroke}ㅅ"))
+        assertEquals("갑사", typeSlow(NaratgulComposer(), "ㄱㅏㅁ${stroke}ㅅㅏ"))
     }
 }
