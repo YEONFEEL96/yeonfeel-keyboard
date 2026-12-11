@@ -400,7 +400,7 @@ class KeyboardView(
 
     var hapticEnabled: Boolean = true
 
-    /** 햅틱 세기 단계 (1~5). Composition 프리미티브의 scale 로 환산된다. */
+    /** 햅틱 세기 단계 (1~5). [KeyHaptics]가 진동 세기로 환산한다. */
     var hapticStrength: Int = 3
 
     var soundEnabled: Boolean = false
@@ -430,44 +430,10 @@ class KeyboardView(
             context.getSystemService(android.os.Vibrator::class.java)
         }
 
-    /**
-     * 키 입력 햅틱. LRA 기기에서는 Composition 프리미티브 CLICK 에 [hapticStrength]×0.2
-     * 세기를 줘 OEM 튜닝을 유지한다. 미지원 기기는 약한 프리셋
-     * EFFECT_TICK(CLICK보다 가벼움)으로, 더 구형은 짧은 진동으로 폴백한다.
-     * performHapticFeedback(KEYBOARD_TAP)은 Vivo 등에서 무음이라 쓰지 않는다.
-     * 켜고 끄기는 우리 토글(hapticEnabled)이 담당한다.
-     */
+    /** 키 입력 햅틱. 켜고 끄기는 우리 토글(hapticEnabled)이, 효과와 세기는 [KeyHaptics]가 정한다. */
     private fun performKeyHaptic() {
         if (!hapticEnabled) return
-        val vib = vibrator ?: return
-        runCatching {
-            when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                    vib.areAllPrimitivesSupported(
-                        android.os.VibrationEffect.Composition.PRIMITIVE_CLICK,
-                    ) ->
-                    vib.vibrate(
-                        android.os.VibrationEffect.startComposition()
-                            .addPrimitive(
-                                android.os.VibrationEffect.Composition.PRIMITIVE_CLICK,
-                                hapticStrength.coerceIn(1, 5) * 0.2f,
-                            )
-                            .compose(),
-                    )
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
-                    vib.vibrate(
-                        android.os.VibrationEffect.createPredefined(
-                            android.os.VibrationEffect.EFFECT_TICK,
-                        ),
-                    )
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
-                    vib.vibrate(android.os.VibrationEffect.createOneShot(10L, 100))
-                else -> {
-                    @Suppress("DEPRECATION")
-                    vib.vibrate(10L)
-                }
-            }
-        }
+        KeyHaptics.perform(vibrator ?: return, hapticStrength)
     }
 
     private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)

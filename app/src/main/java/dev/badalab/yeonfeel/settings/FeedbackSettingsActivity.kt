@@ -3,11 +3,11 @@ package dev.badalab.yeonfeel.settings
 import android.app.Activity
 import android.os.Build
 import android.os.Bundle
-import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.View
 import dev.badalab.yeonfeel.R
+import dev.badalab.yeonfeel.ime.KeyHaptics
 
 /** 터치 피드백: 소리 / 진동(세기 조절) / 누른 키 보여주기. */
 class FeedbackSettingsActivity : Activity() {
@@ -76,30 +76,8 @@ class FeedbackSettingsActivity : Activity() {
         ui.show()
     }
 
-    /** 슬라이더 조정 시 그 세기로 즉시 미리보기 진동 (키보드와 같은 프리미티브 경로). */
+    /** 슬라이더 조정 시 그 세기로 즉시 미리보기 진동 (키보드와 같은 [KeyHaptics] 경로). */
     private fun previewHaptic(step: Int) {
-        val vib = vibrator ?: return
-        runCatching {
-            when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                    vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK) ->
-                    vib.vibrate(
-                        VibrationEffect.startComposition()
-                            .addPrimitive(
-                                VibrationEffect.Composition.PRIMITIVE_CLICK,
-                                step.coerceIn(1, 5) * 0.2f,
-                            )
-                            .compose(),
-                    )
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
-                    vib.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
-                    vib.vibrate(VibrationEffect.createOneShot(10L, step.coerceIn(1, 5) * 40))
-                else -> {
-                    @Suppress("DEPRECATION")
-                    vib.vibrate(10L)
-                }
-            }
-        }
+        KeyHaptics.perform(vibrator ?: return, step)
     }
 }
