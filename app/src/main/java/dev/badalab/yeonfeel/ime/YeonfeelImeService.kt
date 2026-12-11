@@ -77,10 +77,18 @@ class YeonfeelImeService : InputMethodService() {
     /** 파일이 바뀐 경우에만 백그라운드에서 읽어 메인에서 반영한다 (복호화 비용 절약). */
     private fun reloadStoresAsync() {
         ioExecutor.execute {
-            val entries = clipboardStore.loadIfChanged()
+            val loaded = clipboardStore.loadIfChanged()
             val statsChanged = touchStats.reload()
             mainHandler.post {
-                entries?.let { clipboardHistory.restore(it) }
+                loaded?.let {
+                    if (it.recovered) {
+                        // 되찾은 항목을 지금 이력에 더하고, 그 사이 바뀐 이력까지 함께 저장한다.
+                        clipboardHistory.merge(it.entries)
+                        persistClipboard()
+                    } else {
+                        clipboardHistory.restore(it.entries)
+                    }
+                }
                 if (statsChanged) touchModel.invalidate()
             }
         }

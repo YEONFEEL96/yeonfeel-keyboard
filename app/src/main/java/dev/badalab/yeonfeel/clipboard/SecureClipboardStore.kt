@@ -21,45 +21,82 @@ import javax.crypto.spec.GCMParameterSpec
  *   하드웨어에 격리되며, 어떤 경우에도 키 자체를 추출할 수 없다.
  * - 데이터는 AES-GCM(무결성 인증 포함)으로 암호화해 앱 전용 내부 저장소 파일에 쓴다.
  *   파일을 통째로 가져가도 이 기기의 Keystore 없이는 복호화할 수 없다.
- * - 쓰기는 임시 파일 rename 으로 원자적이며, 복호화 실패 시에는 파일을 지우지 않고
- *   빈 이력으로 시작한다 — 일시적 실패(동시 접근 등)를 데이터 손실로 바꾸지 않는다.
- * - 메서드는 @Synchronized 로 직렬화한다. IME 메인 스레드의 save 와 io 스레드의
- *   load 가 같은 인스턴스를 공유하므로, 잘린 파일을 읽는 경쟁을 이 락으로 막는다.
+ * - 쓰기는 임시 파일 rename 으로 교체한다. 읽기·복호화·해석에 실패한 파일은 다음 로드에서
+ *   다시 읽고, 그 전에 저장해야 하면 [UNREADABLE_SUFFIX] 파일로 옮겨 둔 뒤 쓴다.
+ *   옮겨 둔 파일은 로드 때 다시 읽어 보고, 읽히면 지금 파일과 합쳐 저장한 뒤 지운다.
+ * - 메서드는 @Synchronized 로 직렬화한다. 로드와 저장은 IME의 io 스레드에서, 초기화는
+ *   설정 화면의 다른 인스턴스에서 부른다.
  */
-class SecureClipboardStore(context: Context) {
+class SecureClipboardStore internal constructor(
+    dir: File,
+    private val codec: ClipboardCodec,
+    private val warn: (String, Throwable?) -> Unit = { message, error -> Log.w(TAG, message, error) },
+) {
+    constructor(context: Context) : this(context.filesDir, KeystoreClipboardCodec())
 
-    private val file = File(context.filesDir, FILE_NAME)
-    private val tmpFile = File(context.filesDir, "$FILE_NAME.tmp")
+    /** 로드 결과. [recovered]면 옮겨 둔 파일에서 되찾은 항목이 섞여 있어 지금 이력과 합쳐야 한다. */
+    class Loaded(val entries: List<ClipboardHistory.Entry>, val recovered: Boolean)
 
+    private val file = File(dir, FILE_NAME)
+    private val tmpFile = File(dir, "$FILE_NAME.tmp")
+    private val unreadableFile = File(dir, FILE_NAME + UNREADABLE_SUFFIX)
+
+    /** 마지막으로 읽거나 쓴 [file]의 mtime. 파일이 없으면 0, 아직 읽지 않았으면 -1. */
     private var loadedMtime = -1L
 
-    /** 파일이 마지막 로드 이후 바뀌었을 때만 복호화해 돌려준다 (변경 없으면 null). */
+    /** 이 인스턴스에서 [unreadableFile]을 다시 읽어 봤는지. 읽히지 않는 파일을 매번 복호화하지 않는다. */
+    private var unreadableRetried = false
+
+    /**
+     * 파일이 마지막 로드 이후 바뀌었을 때만 읽어 돌려준다 (변경 없으면 null).
+     * 읽지 못하면 null을 돌려주고 mtime을 기록하지 않아 다음 호출에서 다시 읽는다.
+     */
     @Synchronized
-    fun loadIfChanged(): List<ClipboardHistory.Entry>? {
-        val mtime = if (file.exists()) file.lastModified() else 0L
-        if (mtime == loadedMtime) return null
-        loadedMtime = mtime
-        return load()
+    fun loadIfChanged(): Loaded? {
+        val mtime = currentMtime()
+        var loaded: List<ClipboardHistory.Entry>? = null
+        if (mtime != loadedMtime) {
+            if (mtime == 0L) {
+                loadedMtime = 0L
+                loaded = emptyList()
+            } else {
+                loaded = readMain(mtime) ?: return null
+            }
+        }
+        if (unreadableRetried || !unreadableFile.exists()) {
+            return loaded?.let { Loaded(it, recovered = false) }
+        }
+        unreadableRetried = true
+        val recovered = read(unreadableFile)?.entries ?: return loaded?.let { Loaded(it, recovered = false) }
+        val current = loaded ?: (if (mtime == 0L) emptyList() else readMain(mtime)) ?: return null
+        val merged = ClipboardHistory.mergeEntries(current, recovered)
+        if (!save(merged)) {
+            // 합친 결과를 쓰지 못했다. 되찾은 항목을 넘기지 않고 다음 로드에서 처음부터 다시 합친다.
+            unreadableRetried = false
+            return loaded?.let { Loaded(it, recovered = false) }
+        }
+        unreadableFile.delete()
+        return Loaded(merged, recovered = true)
     }
 
-    /** 저장 성공 여부를 돌려준다 — 마이그레이션이 성공했을 때만 구키를 지우기 위해. */
+    /**
+     * 저장 성공 여부를 돌려준다. 디스크의 파일이 마지막으로 읽거나 쓴 파일이 아니면 덮어쓰지 않고
+     * [unreadableFile]로 옮긴다. 옮겨 둔 파일이 이미 있으면 어느 쪽도 지우지 않도록 저장을 포기한다.
+     */
     @Synchronized
     fun save(entries: List<ClipboardHistory.Entry>): Boolean {
-        return runCatching {
-            val json = JSONArray()
-            entries.forEach { entry ->
-                json.put(
-                    JSONObject()
-                        .put(KEY_TEXT, entry.text)
-                        .put(KEY_ADDED_AT, entry.addedAt)
-                        .put(KEY_PINNED, entry.pinned),
-                )
+        val mtime = currentMtime()
+        if (mtime != 0L && mtime != loadedMtime) {
+            if (unreadableFile.exists() || !file.renameTo(unreadableFile)) {
+                warn("읽지 못한 클립보드 파일을 보존하려고 저장하지 않음", null)
+                return false
             }
-            val plain = json.toString().toByteArray(Charsets.UTF_8)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-            val encrypted = cipher.doFinal(plain)
-            tmpFile.writeBytes(cipher.iv + encrypted)
+            // 파일이 없는 상태를 이 인스턴스가 만들었다. 아래 쓰기가 실패해도 외부 초기화로 보지 않는다.
+            loadedMtime = 0L
+            unreadableRetried = false
+        }
+        return runCatching {
+            tmpFile.writeBytes(codec.encode(entries))
             if (!tmpFile.renameTo(file)) {
                 file.delete()
                 if (!tmpFile.renameTo(file)) error("rename failed")
@@ -67,36 +104,87 @@ class SecureClipboardStore(context: Context) {
             // 자기 자신이 쓴 변경을 loadIfChanged 가 되읽지 않도록 mtime 을 맞춘다.
             loadedMtime = file.lastModified()
             true
-        }.onFailure { Log.w(TAG, "클립보드 암호화 저장 실패", it) }.getOrDefault(false)
-    }
-
-    @Synchronized
-    fun load(): List<ClipboardHistory.Entry> {
-        if (!file.exists()) return emptyList()
-        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return emptyList()
-
-        decrypt(bytes, existingKey(KEY_ALIAS))?.let { return parse(it) }
-
-        // 구버전(비-StrongBox) 키로 저장된 파일이면 복호화 후 새 키로 재암호화한다.
-        decrypt(bytes, existingKey(KEY_ALIAS_LEGACY))?.let { json ->
-            val entries = parse(json)
-            // 재암호화가 성공했을 때만 구키를 폐기한다 — 실패 시 원본을 읽을 유일한 키를 지키기 위해.
-            if (save(entries)) {
-                runCatching { keyStore().deleteEntry(KEY_ALIAS_LEGACY) }
-            }
-            return entries
-        }
-
-        // 복호화 실패는 일시적(잘린 읽기)일 수 있어 파일을 지우지 않는다. 빈 이력으로 시작한다.
-        Log.w(TAG, "클립보드 복호화 실패 — 파일 보존")
-        return emptyList()
+        }.onFailure { warn("클립보드 암호화 저장 실패", it) }.getOrDefault(false)
     }
 
     @Synchronized
     fun clear() {
         file.delete()
         tmpFile.delete()
+        unreadableFile.delete()
         loadedMtime = -1L
+    }
+
+    private fun currentMtime(): Long = if (file.exists()) file.lastModified() else 0L
+
+    /** [file]을 읽는다. 구키로 저장된 파일이면 새 키로 다시 저장한 뒤 구키를 지운다. */
+    private fun readMain(mtime: Long): List<ClipboardHistory.Entry>? {
+        val decoded = read(file) ?: return null
+        loadedMtime = mtime
+        if (decoded.legacyKey && save(decoded.entries)) {
+            runCatching { codec.dropLegacyKey() }
+        }
+        return decoded.entries
+    }
+
+    private fun read(source: File): ClipboardCodec.Decoded? {
+        val bytes = runCatching { source.readBytes() }.getOrNull()
+        val decoded = bytes?.let { codec.decode(it) }
+        if (decoded == null) warn("클립보드 파일을 읽지 못함 — 파일 보존: ${source.name}", null)
+        return decoded
+    }
+
+    companion object {
+        private const val TAG = "SecureClipboard"
+        internal const val FILE_NAME = "clipboard.bin"
+        internal const val UNREADABLE_SUFFIX = ".unreadable"
+    }
+}
+
+/** 클립보드 이력과 파일 바이트 사이의 변환. 읽을 수 없는 바이트는 [decode]가 null을 돌려준다. */
+internal interface ClipboardCodec {
+    class Decoded(val entries: List<ClipboardHistory.Entry>, val legacyKey: Boolean)
+
+    fun encode(entries: List<ClipboardHistory.Entry>): ByteArray
+
+    fun decode(bytes: ByteArray): Decoded?
+
+    fun dropLegacyKey()
+}
+
+/** Keystore AES-GCM 키로 암호화한 JSON 배열. */
+internal class KeystoreClipboardCodec : ClipboardCodec {
+
+    override fun encode(entries: List<ClipboardHistory.Entry>): ByteArray {
+        val json = JSONArray()
+        entries.forEach { entry ->
+            json.put(
+                JSONObject()
+                    .put(KEY_TEXT, entry.text)
+                    .put(KEY_ADDED_AT, entry.addedAt)
+                    .put(KEY_PINNED, entry.pinned),
+            )
+        }
+        val plain = json.toString().toByteArray(Charsets.UTF_8)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.doFinal(plain)
+        return cipher.iv + encrypted
+    }
+
+    override fun decode(bytes: ByteArray): ClipboardCodec.Decoded? {
+        decrypt(bytes, existingKey(KEY_ALIAS))?.let { json ->
+            return parse(json)?.let { ClipboardCodec.Decoded(it, legacyKey = false) }
+        }
+        // 구버전(비-StrongBox) 키로 저장된 파일이면 새 키로 다시 저장하도록 알린다.
+        decrypt(bytes, existingKey(KEY_ALIAS_LEGACY))?.let { json ->
+            return parse(json)?.let { ClipboardCodec.Decoded(it, legacyKey = true) }
+        }
+        return null
+    }
+
+    override fun dropLegacyKey() {
+        keyStore().deleteEntry(KEY_ALIAS_LEGACY)
     }
 
     private fun decrypt(bytes: ByteArray, key: SecretKey?): String? {
@@ -110,7 +198,7 @@ class SecureClipboardStore(context: Context) {
         }.getOrNull()
     }
 
-    private fun parse(json: String): List<ClipboardHistory.Entry> = runCatching {
+    private fun parse(json: String): List<ClipboardHistory.Entry>? = runCatching {
         val array = JSONArray(json)
         buildList {
             for (i in 0 until array.length()) {
@@ -124,7 +212,7 @@ class SecureClipboardStore(context: Context) {
                 )
             }
         }
-    }.getOrDefault(emptyList())
+    }.getOrNull()
 
     private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
@@ -178,17 +266,15 @@ class SecureClipboardStore(context: Context) {
         }
     }
 
-    companion object {
-        private const val TAG = "SecureClipboard"
-        private const val KEYSTORE = "AndroidKeyStore"
-        private const val KEY_ALIAS_LEGACY = "clipboard_history_key"
-        private const val KEY_ALIAS = "clipboard_history_key_v2"
-        private const val TRANSFORMATION = "AES/GCM/NoPadding"
-        private const val FILE_NAME = "clipboard.bin"
-        private const val IV_LENGTH = 12
-        private const val GCM_TAG_BITS = 128
-        private const val KEY_TEXT = "t"
-        private const val KEY_ADDED_AT = "a"
-        private const val KEY_PINNED = "p"
+    private companion object {
+        const val KEYSTORE = "AndroidKeyStore"
+        const val KEY_ALIAS_LEGACY = "clipboard_history_key"
+        const val KEY_ALIAS = "clipboard_history_key_v2"
+        const val TRANSFORMATION = "AES/GCM/NoPadding"
+        const val IV_LENGTH = 12
+        const val GCM_TAG_BITS = 128
+        const val KEY_TEXT = "t"
+        const val KEY_ADDED_AT = "a"
+        const val KEY_PINNED = "p"
     }
 }

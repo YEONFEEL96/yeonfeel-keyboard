@@ -53,6 +53,14 @@ class ClipboardHistory(
         items.addAll(entries.take(maxItems))
     }
 
+    /** 저장소에서 되찾은 항목을 지금 이력 뒤에 합친다. 기존 내용은 유지된다. */
+    @Synchronized
+    fun merge(entries: List<Entry>) {
+        val merged = mergeEntries(items.toList(), entries, maxItems)
+        items.clear()
+        items.addAll(merged)
+    }
+
     @Synchronized
     fun remove(text: String) {
         items.removeAll { it.text == text }
@@ -64,5 +72,26 @@ class ClipboardHistory(
     companion object {
         const val DEFAULT_MAX_ITEMS = 100
         const val MAX_TEXT_LENGTH = 5000
+
+        /**
+         * [primary] 순서를 앞에 두고 [extra]에서 같은 텍스트가 없는 항목을 뒤에 붙인다.
+         * 같은 텍스트가 양쪽에 있으면 [primary] 항목을 쓰되, 어느 한쪽이라도 고정이면 고정으로 둔다.
+         * [maxItems]를 넘으면 [add]와 같이 고정 안 된 뒤쪽 항목부터 버린다.
+         */
+        fun mergeEntries(primary: List<Entry>, extra: List<Entry>, maxItems: Int = DEFAULT_MAX_ITEMS): List<Entry> {
+            val extraByText = extra.associateBy { it.text }
+            val primaryTexts = primary.mapTo(HashSet()) { it.text }
+            val result = ArrayList<Entry>(primary.size + extra.size)
+            primary.forEach { entry ->
+                val pinnedElsewhere = extraByText[entry.text]?.pinned ?: false
+                result += if (pinnedElsewhere && !entry.pinned) entry.copy(pinned = true) else entry
+            }
+            extra.forEach { entry -> if (entry.text !in primaryTexts) result += entry }
+            while (result.size > maxItems) {
+                val victim = result.indexOfLast { !it.pinned }.takeIf { it >= 0 } ?: result.lastIndex
+                result.removeAt(victim)
+            }
+            return result
+        }
     }
 }
