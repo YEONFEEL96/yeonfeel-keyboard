@@ -31,7 +31,7 @@ class DebugSettingsActivity : Activity() {
                 subLabel = buildList {
                     if (settings.touchCorrectionBasic) add(getString(R.string.touch_basic))
                     if (settings.touchCorrectionAi) add(getString(R.string.touch_ai))
-                }.joinToString(" · ").ifEmpty { null },
+                }.joinToString(", ").ifEmpty { null },
                 checked = settings.touchCorrectionEnabled,
                 onToggle = { checked, view ->
                     toggleTouchCorrection(ui, settings, checked, view, onBothEnabled = ::buildUi)

@@ -144,4 +144,58 @@ class TranslateProtocolTest {
         assertFalse(request.copy(text = secret).toString().contains(secret))
         assertFalse(TranslateResponse.Success(secret).toString().contains(secret))
     }
+
+    private val check = AvailabilityRequest("ko", "en")
+
+    private fun encoded(request: AvailabilityRequest) = MapFields().also { request.encode(it) }
+
+    private fun encoded(response: AvailabilityResponse) = MapFields().also { response.encode(it) }
+
+    @Test
+    fun `상태 조회 요청과 응답은 인코딩한 그대로 디코딩된다`() {
+        assertEquals(AvailabilityRequest.Decoded.Valid(check), AvailabilityRequest.decode(encoded(check)))
+        AvailabilityCode.entries.forEach { code ->
+            assertEquals(AvailabilityResponse(code), AvailabilityResponse.decode(encoded(AvailabilityResponse(code))))
+        }
+    }
+
+    @Test
+    fun `상태 조회 요청에는 원문이 없다`() {
+        assertFalse(TranslateProtocol.KEY_TEXT in encoded(check).map)
+    }
+
+    @Test
+    fun `상태 조회의 언어 코드가 틀리면 지원하지 않는 언어로 답한다`() {
+        val unsupported = AvailabilityRequest.Decoded.Invalid(AvailabilityResponse(AvailabilityCode.LANGUAGE_UNSUPPORTED))
+        listOf(null, "", "ko_KR", "../x").forEach { code ->
+            assertEquals(code.toString(), unsupported, AvailabilityRequest.decode(encoded(check).apply { map[TranslateProtocol.KEY_SOURCE] = code }))
+            assertEquals(code.toString(), unsupported, AvailabilityRequest.decode(encoded(check).apply { map[TranslateProtocol.KEY_TARGET] = code }))
+        }
+    }
+
+    @Test
+    fun `상태 조회는 버전이 맞지 않거나 형식이 깨지면 확인하지 못함이다`() {
+        val unknown = AvailabilityResponse(AvailabilityCode.UNKNOWN)
+        listOf(null, 0, TranslateProtocol.PROTOCOL_VERSION + 1).forEach { version ->
+            assertEquals(
+                AvailabilityRequest.Decoded.Invalid(unknown),
+                AvailabilityRequest.decode(encoded(check).apply { map[TranslateProtocol.KEY_VERSION] = version }),
+            )
+            val response = encoded(AvailabilityResponse(AvailabilityCode.READY)).apply { map[TranslateProtocol.KEY_VERSION] = version }
+            assertEquals(unknown, AvailabilityResponse.decode(response))
+        }
+        assertEquals(unknown, AvailabilityResponse.decode(encoded(AvailabilityResponse(AvailabilityCode.READY)).apply { map.remove(TranslateProtocol.KEY_STATUS) }))
+        assertEquals(unknown, AvailabilityResponse.decode(encoded(AvailabilityResponse(AvailabilityCode.READY)).apply { map[TranslateProtocol.KEY_STATUS] = 999 }))
+    }
+
+    @Test
+    fun `상태 값과 메시지 번호는 고정돼 있다`() {
+        // 이미 배포된 키보드나 애드온과 호환되려면 값이 바뀌면 안 된다.
+        val codes = AvailabilityCode.entries.map { it.code }
+        assertEquals(codes.size, codes.toSet().size)
+        AvailabilityCode.entries.forEach { assertEquals(it, AvailabilityCode.fromCode(it.code)) }
+        assertEquals(1, AvailabilityCode.READY.code)
+        assertEquals(6, AvailabilityCode.UNKNOWN.code)
+        assertEquals(listOf(1, 2, 3, 4), listOf(TranslateProtocol.MSG_TRANSLATE, TranslateProtocol.MSG_RESULT, TranslateProtocol.MSG_CHECK, TranslateProtocol.MSG_AVAILABILITY))
+    }
 }

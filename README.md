@@ -128,7 +128,9 @@ it. It is kept out of the keyboard for two reasons:
 To install the add-on, download its APK from the project's GitHub releases
 page when a release includes it, or build it from source (see
 [Building and running](#building-and-running)). When the add-on is
-missing, Settings → Input → Translation links to the releases page.
+missing, the download icon on the ML Kit row in Settings → Input →
+Translation opens `yeonfeel-translate-mlkit.apk` from the latest release in
+the browser. Each release attaches the add-on APK under that name.
 Opening the add-on shows the downloaded language models and lets you
 delete them.
 

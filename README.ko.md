@@ -47,7 +47,7 @@ JVM 단위 테스트로 검증합니다.
 - 어절 교정(AI 보정, 기본 꺼짐)은 두벌식 자판에서 키 인접도를 반영한
   편집거리로 2만 8천 어절 빈도 사전에서 교정 후보를 고릅니다. 66만 어절
   블룸 필터가 실제로 있는 단어를 다른 단어로 바꾸는 오교정을 막고, 커서를
-  옮겨 둔 기존 글이나 붙여넣은 글은 고치지 않습니다. 됬·됀처럼 표준어에
+  옮겨 둔 기존 글이나 붙여넣은 글은 고치지 않습니다. 됬, 됀처럼 표준어에
   없는 표기는 사전을 찾지 않고 표준 표기로 고칩니다. 교정하면 툴바 자리에
   원래 어절이 떠서 다음 어절을 치는 동안 눌러 되돌릴 수 있고, 교정 직후
   백스페이스로도 되돌립니다. 되돌린 어절은 다시 교정하지 않습니다.
@@ -114,7 +114,9 @@ ML Kit 엔진은 별도 앱 `dev.badalab.yeonfeel.translate.mlkit`(모듈
 
 애드온은 릴리스에 포함돼 있다면 프로젝트의 GitHub 릴리스 페이지에서 APK를
 받아 설치하거나, 소스에서 직접 빌드합니다([빌드 및 실행](#빌드-및-실행) 참고).
-애드온이 없으면 설정 → 입력 → 번역에서 릴리스 페이지로 안내합니다. 애드온을
+애드온이 없으면 설정 → 입력 → 번역의 ML Kit 줄 오른쪽 다운로드 아이콘이
+최신 릴리스의 `yeonfeel-translate-mlkit.apk`를 브라우저로 받습니다. 릴리스마다
+애드온 APK를 이 이름으로 첨부합니다. 애드온을
 열면 내려받은 언어 모델 목록을 보고 삭제할 수 있습니다.
 
 키보드와 애드온은 작은 Messenger IPC 프로토콜(`translate-protocol/`)로
@@ -154,13 +156,13 @@ ML Kit 엔진은 별도 앱 `dev.badalab.yeonfeel.translate.mlkit`(모듈
   않습니다. 이 라이브러리들이 추가하는 네트워크 권한은 키보드 매니페스트에서
   걷어냈습니다. 병합된 매니페스트가 `INTERNET`이나 `ACCESS_NETWORK_STATE`를
   요청하면 실패하는 Gradle 검사 `verify<Variant>NoNetworkPermission`이 키보드의
-  `assemble`·`bundle`·`check` 태스크에 걸려 있습니다.
+  `assemble`, `bundle`, `check` 태스크에 걸려 있습니다.
 
 ## 커스터마이징
 
-- 라이트·다크 테마와 고대비 4종, 키 글자 크기 3단계.
-- 키보드 높이·여백·길게 누르기 지연 시간의 드래그 조절.
-- 가로 화면·대화면용 분할 키보드, 한 손 모드, 편집 가능한 툴바.
+- 라이트와 다크 테마와 고대비 4종, 키 글자 크기 3단계.
+- 키보드 높이, 여백, 길게 누르기 지연 시간의 드래그 조절.
+- 가로 화면과 대화면용 분할 키보드, 한 손 모드, 편집 가능한 툴바.
 - SSH 클라이언트용 터미널 도구 줄(Esc, Tab, Ctrl, Alt, 방향키).
 - 이모지 패널(1,082종, 스킨톤 기억, 초성 검색)과 감정별 카오모지 패널.
 
@@ -191,7 +193,7 @@ Gradle은 현재 AGP 버전과 호환되지 않습니다. Gradle이 Android SDK�
 
 ```
 app/src/main/java/dev/badalab/yeonfeel/
-├── hangul/       # 조합 오토마타·어절 교정기 (순수 Kotlin, JVM 테스트)
+├── hangul/       # 조합 오토마타와 어절 교정기 (순수 Kotlin, JVM 테스트)
 ├── ime/          # InputMethodService, 렌더링, 레이아웃, 터치 모델, 번역 패널
 ├── translate/    # 번역 엔진 (시스템, Gemini Nano, ML Kit 애드온 클라이언트)
 ├── clipboard/    # Keystore 암호화 클립보드 이력
@@ -199,7 +201,7 @@ app/src/main/java/dev/badalab/yeonfeel/
 └── debug/        # 타점 표본 저장소
 translate-protocol/ # 키보드와 애드온이 함께 쓰는 IPC 프로토콜 (JVM 테스트)
 translate-mlkit/    # ML Kit 번역 애드온 앱
-scripts/            # 이모지 데이터·교정 사전 생성기
+scripts/            # 이모지 데이터와 교정 사전 생성기
 ```
 
 ## 라이선스

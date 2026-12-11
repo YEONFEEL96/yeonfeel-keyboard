@@ -10,8 +10,11 @@ import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
 import android.os.SystemClock
+import dev.badalab.yeonfeel.translate.protocol.AvailabilityRequest
+import dev.badalab.yeonfeel.translate.protocol.AvailabilityResponse
 import dev.badalab.yeonfeel.translate.protocol.BundleFields
 import dev.badalab.yeonfeel.translate.protocol.FailureCode
+import dev.badalab.yeonfeel.translate.protocol.FieldWriter
 import dev.badalab.yeonfeel.translate.protocol.PROTOCOL_MISMATCH
 import dev.badalab.yeonfeel.translate.protocol.TranslateProtocol
 import dev.badalab.yeonfeel.translate.protocol.TranslateRequest
@@ -56,6 +59,7 @@ class TranslateService : Service() {
         if (destroyed) return
         val replyTo = message.replyTo ?: return
         val requestId = message.arg1
+        if (message.what == TranslateProtocol.MSG_CHECK) return check(replyTo, requestId, message)
         // 더 새 키보드가 보낸 모르는 메시지 — 시간 초과를 기다리게 하지 않고 곧바로 버전 불일치로 답한다.
         if (message.what != TranslateProtocol.MSG_TRANSLATE) {
             return reply(replyTo, requestId, TranslateResponse.Failure(FailureCode.ENGINE_UNAVAILABLE, PROTOCOL_MISMATCH))
@@ -90,10 +94,28 @@ class TranslateService : Service() {
         translator.translate(request.text, request.source, request.target, request.allowMeteredDownload, finish)
     }
 
-    private fun reply(replyTo: Messenger, requestId: Int, response: TranslateResponse) {
+    /** 언어 쌍의 지금 상태만 답한다. 모델을 받지 않는다. */
+    private fun check(replyTo: Messenger, requestId: Int, message: Message) {
+        val request = when (val decoded = AvailabilityRequest.decode(BundleFields(message.data))) {
+            is AvailabilityRequest.Decoded.Invalid -> return replyAvailability(replyTo, requestId, decoded.response)
+            is AvailabilityRequest.Decoded.Valid -> decoded.request
+        }
+        val translator = engine ?: MlKitEngine(this).also { engine = it }
+        translator.checkAvailability(request.source, request.target) { code ->
+            replyAvailability(replyTo, requestId, AvailabilityResponse(code))
+        }
+    }
+
+    private fun reply(replyTo: Messenger, requestId: Int, response: TranslateResponse) =
+        send(replyTo, TranslateProtocol.MSG_RESULT, requestId, response::encode)
+
+    private fun replyAvailability(replyTo: Messenger, requestId: Int, response: AvailabilityResponse) =
+        send(replyTo, TranslateProtocol.MSG_AVAILABILITY, requestId, response::encode)
+
+    private fun send(replyTo: Messenger, what: Int, requestId: Int, encode: (FieldWriter) -> Unit) {
         if (destroyed) return
-        val message = Message.obtain(null, TranslateProtocol.MSG_RESULT, requestId, 0).apply {
-            data = Bundle().also { response.encode(BundleFields(it)) }
+        val message = Message.obtain(null, what, requestId, 0).apply {
+            data = Bundle().also { encode(BundleFields(it)) }
         }
         try {
             replyTo.send(message)

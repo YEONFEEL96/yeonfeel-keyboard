@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -104,9 +105,11 @@ class SettingComponents(private val activity: Activity) {
      */
     fun show(custom: View? = null) {
         if (custom != null) {
+            applyWordLineBreak(custom)
             activity.setContentView(custom)
             return
         }
+        applyWordLineBreak(column)
         val content = activity.findViewById<android.view.ViewGroup>(android.R.id.content)
         val existing = content.findViewWithTag<ScrollView>(ROOT_TAG)
         if (existing == null) {
@@ -284,7 +287,7 @@ class SettingComponents(private val activity: Activity) {
                 text = it
                 textSize = 13f
                 setTextColor(SUB_TEXT)
-                setPadding(0, dp(4), 0, 0)
+                setPadding(0, dp(SUB_LABEL_GAP), 0, 0)
             })
         }
         onClick?.let { handler ->
@@ -443,7 +446,7 @@ class SettingComponents(private val activity: Activity) {
                 text = it
                 textSize = 13f
                 setTextColor(SUB_TEXT)
-                setPadding(0, dp(3), 0, 0)
+                setPadding(0, dp(SUB_LABEL_GAP), 0, 0)
             })
         }
         row.addView(textColumn)
@@ -486,7 +489,7 @@ class SettingComponents(private val activity: Activity) {
                 text = it
                 textSize = 13f
                 setTextColor(ACCENT)
-                setPadding(0, dp(2), 0, 0)
+                setPadding(0, dp(SUB_LABEL_GAP), 0, 0)
             })
         }
         // 텍스트 영역을 누르면 행 전체가 어두워지게 한다 (스위치는 자체 피드백 유지).
@@ -676,6 +679,8 @@ class SettingComponents(private val activity: Activity) {
             setPadding(0, dp(8), 0, dp(14))
         })
 
+        applyWordLineBreak(content)
+
         fun dialogButton(label: String, color: Int, onClick: () -> Unit) = TextView(activity).apply {
             text = label
             textSize = 15f
@@ -724,36 +729,91 @@ class SettingComponents(private val activity: Activity) {
         dialog.show()
     }
 
-    /** 라디오 항목 행. 터치는 행이 받고 라디오 버튼은 상태 표시만 한다 (효과가 행 전체를 덮도록). */
-    fun radioRow(label: CharSequence, checked: Boolean): View {
+    /**
+     * 라디오 항목 행. 터치는 행이 받고 라디오 버튼은 상태 표시만 한다 (효과가 행 전체를 덮도록).
+     * [subLabel]을 주면 다른 행처럼 제목 아래에 설명을 붙인다. [trailing]은 행 오른쪽 끝에 둔다.
+     */
+    fun radioRow(
+        label: CharSequence,
+        checked: Boolean,
+        trailing: View? = null,
+        subLabel: CharSequence? = null,
+    ): View {
         val radio = RadioButton(activity).apply {
-            text = label
             textSize = 17f
             setTextColor(TEXT)
             isChecked = checked
             buttonTintList = ColorStateList.valueOf(ACCENT)
-            // RadioButton은 패딩을 무시하고 버튼 드로어블을 뷰 왼쪽 끝에 그리므로
-            // 마진으로 카드 안 좌우 여백을 맞춘다.
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                marginStart = dp(20)
-                marginEnd = dp(20)
-            }
-            minHeight = dp(ROW_MIN_HEIGHT)
-            setPadding(dp(8), dp(ROW_V_PAD), dp(12), dp(ROW_V_PAD))
             isClickable = false
             isFocusable = false
             // 행 pressed 상태가 전파되며 뜨는 기본 원형 리플이 행 하이라이트와 겹치지 않게 없앤다.
             background = null
         }
-        return LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             addView(radio)
             addPressEffect(this)
         }
+        val endMargin = if (trailing == null) dp(20) else 0
+        if (subLabel == null) {
+            radio.text = label
+            // RadioButton은 패딩을 무시하고 버튼 드로어블을 뷰 왼쪽 끝에 그리므로
+            // 마진으로 카드 안 좌우 여백을 맞춘다.
+            radio.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(20)
+                marginEnd = endMargin
+            }
+            radio.minHeight = dp(ROW_MIN_HEIGHT)
+            radio.setPadding(dp(8), dp(ROW_V_PAD), dp(12), dp(ROW_V_PAD))
+        } else {
+            // 버튼만 그리고, 제목과 설명은 다른 행과 같은 글자 크기와 간격으로 따로 둔다.
+            radio.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = dp(20) }
+            radio.minHeight = 0
+            radio.minimumHeight = 0
+            radio.minWidth = 0
+            radio.minimumWidth = 0
+            radio.setPadding(0, 0, 0, 0)
+            val column = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(ROW_MIN_HEIGHT)
+                setPadding(dp(8), dp(ROW_V_PAD), dp(12), dp(ROW_V_PAD))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = endMargin
+                }
+            }
+            column.addView(TextView(activity).apply {
+                text = label
+                textSize = 17f
+                setTextColor(TEXT)
+            })
+            column.addView(TextView(activity).apply {
+                text = subLabel
+                textSize = 13f
+                setTextColor(SUB_TEXT)
+                setPadding(0, dp(SUB_LABEL_GAP), 0, 0)
+            })
+            row.addView(column)
+        }
+        trailing?.let(row::addView)
+        return row
     }
+
+    /** 행 오른쪽 끝에 두는 아이콘 버튼. 행과 따로 눌린다. */
+    fun trailingIcon(icon: Int, description: String, onClick: () -> Unit): View =
+        android.widget.ImageView(activity).apply {
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(ACCENT)
+            contentDescription = description
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(8) }
+            setOnClickListener { onClick() }
+            addPressEffect(this, cornerDp = 24)
+        }
 
     /** 라디오 행들을 상호 배타로 묶는다. 선택 시 [onSelect]가 호출된다. */
     fun <T> bindRadioGroup(rows: Map<T, View>, onSelect: (T) -> Unit) {
@@ -792,6 +852,17 @@ class SettingComponents(private val activity: Activity) {
             }
         }
 
+        /** 한국어가 낱말 중간에서 줄이 바뀌지 않게, 띄어쓰기 단위로 줄을 바꾼다 (Android 13 이상). */
+        private fun applyWordLineBreak(view: View) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+            if (view is TextView) {
+                view.lineBreakWordStyle = android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
+            }
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) applyWordLineBreak(view.getChildAt(i))
+            }
+        }
+
         private fun setEnabledDeep(view: View, enabled: Boolean) {
             view.isEnabled = enabled
             if (view is android.view.ViewGroup) {
@@ -802,6 +873,9 @@ class SettingComponents(private val activity: Activity) {
         // 모든 행이 같은 수직 리듬을 갖도록 하는 공통 값
         private const val ROW_MIN_HEIGHT = 56
         private const val ROW_V_PAD = 16
+
+        /** 행 제목과 그 아래 설명 사이 간격(dp). */
+        private const val SUB_LABEL_GAP = 6
         const val ACCENT = 0xFF3D8BFF.toInt()
 
         // 테마에 따라 빌더 생성 시 교체되는 팔레트 (설정 화면은 항상 빌더를 먼저 만든다)

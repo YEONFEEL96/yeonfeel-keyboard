@@ -149,7 +149,7 @@ class SettingsActivity : Activity() {
             ),
         )
         if (settings.highContrast) {
-            append(" · ")
+            append(", ")
             append(getString(R.string.settings_high_contrast))
         }
     }
