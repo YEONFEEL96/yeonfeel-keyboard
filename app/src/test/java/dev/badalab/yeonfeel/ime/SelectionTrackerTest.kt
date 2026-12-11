@@ -1,5 +1,6 @@
 package dev.badalab.yeonfeel.ime
 
+import dev.badalab.yeonfeel.ime.SelectionTracker.CompositionState
 import dev.badalab.yeonfeel.ime.SelectionTracker.Verdict.MOVED
 import dev.badalab.yeonfeel.ime.SelectionTracker.Verdict.OWN
 import org.junit.Assert.assertEquals
@@ -193,5 +194,45 @@ class SelectionTrackerTest {
         assertEquals(-1, t.expectedSelStart)
         t.abandonComposition(cursorKnown = true)
         assertEquals(-1, t.expectedSelStart)
+    }
+
+    @Test
+    fun `커서 앞이 보낸 조합과 같으면 조합이 그대로다`() {
+        val t = composingNyeong()
+        val asked = mutableListOf<Int>()
+        val state = t.checkComposition { n -> asked += n; "안녕".takeLast(n) }
+        assertEquals(CompositionState.INTACT, state)
+        assertEquals(listOf(1), asked)
+    }
+
+    @Test
+    fun `커서 앞이 보낸 조합과 다르면 커서가 옮겨진 것이다`() {
+        val t = composingNyeong()
+        assertEquals(CompositionState.MOVED, t.checkComposition { "다" })
+    }
+
+    @Test
+    fun `조합 소실이 표시됐으면 앱에 묻지 않고 소실이다`() {
+        val t = composingNyeong()
+        t.onUpdate(2, 2, 2, 2, -1, -1)
+        var asked = false
+        assertEquals(CompositionState.DROPPED, t.checkComposition { asked = true; "다" })
+        assertFalse(asked)
+    }
+
+    @Test
+    fun `보낸 조합이 없으면 앱에 묻지 않고 그대로다`() {
+        val t = SelectionTracker()
+        t.start(0, 0)
+        t.onCommit("가")
+        var asked = false
+        assertEquals(CompositionState.INTACT, t.checkComposition { asked = true; "x" })
+        assertFalse(asked)
+    }
+
+    @Test
+    fun `앱이 커서 앞 글을 주지 않으면 그대로로 본다`() {
+        val t = composingNyeong()
+        assertEquals(CompositionState.INTACT, t.checkComposition { null })
     }
 }

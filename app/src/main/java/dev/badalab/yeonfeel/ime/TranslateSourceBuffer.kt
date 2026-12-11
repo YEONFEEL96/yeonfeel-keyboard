@@ -7,6 +7,7 @@ import dev.badalab.yeonfeel.hangul.KoreanComposer
  *
  * 한글은 지금 자판의 조합기(두벌식·단모음·천지인·나랏글)를 따로 하나 만들어 [composer]로 넘긴다 —
  * 앱 쪽 조합기와 상태를 나누지 않으므로 앱의 조합 확정(finishComposition)이 원문을 앱에 쓰는 일이 없다.
+ * 이모지 검색어 입력에도 같은 버퍼를 쓴다.
  */
 class TranslateSourceBuffer {
 
