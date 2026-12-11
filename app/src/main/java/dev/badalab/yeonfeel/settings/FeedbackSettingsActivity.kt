@@ -59,11 +59,7 @@ class FeedbackSettingsActivity : Activity() {
                 },
             )
         }
-        val is3x4 = settings.koreanLayout in setOf(
-            KoreanLayoutType.CHUNJIIN,
-            KoreanLayoutType.NARATGUL,
-            KoreanLayoutType.NARATGUL_CENTER,
-        )
+        val is3x4 = settings.koreanLayout.is3x4
         if (!is3x4) {
             rows.add(
                 ui.switchRow(getString(R.string.feedback_key_preview), settings.keyPreviewEnabled) { checked, _ ->

@@ -17,6 +17,25 @@ object KeyGeometry {
     /** 분할 배치에서 양쪽 가장자리에 두는 여백 (전체 폭 비율). */
     const val SPLIT_SIDE_MARGIN_RATIO = 0.03f
 
+    /** 가로 화면 키 높이 상한의 하한(dp) — 아주 낮은 화면에서도 키를 누를 만큼은 남긴다. */
+    const val LANDSCAPE_HEIGHT_CAP_MIN_DP = 120
+
+    /** 한 손 모드에서 반대쪽에 비우는 폭 (화면 폭 비율). */
+    const val ONE_HAND_STRIP_RATIO = 0.25f
+
+    /** 분할 배치의 양쪽 가장자리 여백(px). */
+    fun splitSideMargin(width: Float): Float = width * SPLIT_SIDE_MARGIN_RATIO
+
+    /** 가로 화면의 키 높이 상한(dp): 화면 대부분을 덮지 않도록 화면 높이의 40%로 제한한다. */
+    fun landscapeMaxHeightDp(screenHeightDp: Int): Int =
+        (screenHeightDp * 2 / 5).coerceAtLeast(LANDSCAPE_HEIGHT_CAP_MIN_DP)
+
+    /** 좌우 여백 상한(dp): 화면 폭의 1/4. 기기 변경·화면 확대로 저장값이 과도해져도 키 영역을 남긴다. */
+    fun maxSideMarginDp(screenWidthDp: Int): Int = screenWidthDp / 4
+
+    /** 한 손 모드에서 키 영역 반대쪽에 비우는 폭(dp). */
+    fun oneHandStripDp(screenWidthDp: Int): Int = (screenWidthDp * ONE_HAND_STRIP_RATIO).toInt()
+
     fun place(
         rows: List<List<Key>>,
         width: Float,
@@ -74,7 +93,7 @@ object KeyGeometry {
         spaceLeftEdge: Float?,
         placed: MutableList<Placed>,
     ) {
-        val sideMargin = width * SPLIT_SIDE_MARGIN_RATIO
+        val sideMargin = splitSideMargin(width)
         val usable = width - sideMargin * 2
         val unit = usable / (totalWeight * (1f + splitGapRatio))
         val gapWidth = usable - totalWeight * unit
@@ -122,7 +141,7 @@ object KeyGeometry {
         width: Float,
         splitGapRatio: Float,
     ): Float? {
-        val sideMargin = width * SPLIT_SIDE_MARGIN_RATIO
+        val sideMargin = splitSideMargin(width)
         val usable = width - sideMargin * 2
         var best: Float? = null
         rows.forEach { row ->

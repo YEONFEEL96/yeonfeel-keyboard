@@ -322,7 +322,7 @@ class KeyboardContainerView(
         val mode = oneHandedMode
         if (mode == dev.badalab.yeonfeel.settings.OneHandedMode.OFF) return
 
-        val stripDp = (resources.configuration.screenWidthDp * 0.25f).toInt()
+        val stripDp = KeyGeometry.oneHandStripDp(resources.configuration.screenWidthDp)
         val emptyOnLeft = mode == dev.badalab.yeonfeel.settings.OneHandedMode.RIGHT
         fun controlIcon(res: Int, desc: String, rotate: Float, onClick: () -> Unit) =
             android.widget.ImageView(context).apply {
@@ -505,7 +505,7 @@ class KeyboardContainerView(
     /** 가로는 화면 대부분을 덮지 않도록 키 높이를 화면 40%로 제한한다. */
     private fun effectiveHeightDp(heightDp: Int): Int =
         if (isLandscape()) {
-            minOf(heightDp, (resources.configuration.screenHeightDp * 2 / 5).coerceAtLeast(120))
+            minOf(heightDp, KeyGeometry.landscapeMaxHeightDp(resources.configuration.screenHeightDp))
         } else {
             heightDp
         }
@@ -533,13 +533,13 @@ class KeyboardContainerView(
         val oneHandDp = if (oneHandedMode == dev.badalab.yeonfeel.settings.OneHandedMode.OFF) {
             0
         } else {
-            (config.screenWidthDp * 0.25f).toInt()
+            KeyGeometry.oneHandStripDp(config.screenWidthDp)
         }
         val leftExtra = if (oneHandedMode == dev.badalab.yeonfeel.settings.OneHandedMode.RIGHT) oneHandDp else 0
         val rightExtra = if (oneHandedMode == dev.badalab.yeonfeel.settings.OneHandedMode.LEFT) oneHandDp else 0
         // 저장된 좌우 여백이 화면 폭 대비 과도하면(기기 변경·화면 확대) 1/4로 제한한다.
         @Suppress("NAME_SHADOWING")
-        val sideDp = minOf(sideDp, config.screenWidthDp / 4)
+        val sideDp = minOf(sideDp, KeyGeometry.maxSideMarginDp(config.screenWidthDp))
         // 하단에는 시스템 내비게이션 바 인셋을 더해 제스처 영역과 겹치지 않게 한다.
         keyboardWrapper.setPadding(
             dp(sideDp + leftExtra),

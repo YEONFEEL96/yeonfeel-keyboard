@@ -352,7 +352,7 @@ class KeyboardView(
     }
 
     /** 길게 누르기 판정 시간(ms). 접근성 설정에서 조절한다 (변형 팝업·숫자·언어 목록 공통). */
-    var longPressDelayMs: Long = 350L
+    var longPressDelayMs: Long = KeyboardSettings.LONG_PRESS_DELAY_DEFAULT.toLong()
 
     /** 분할 키보드: 행을 좌우로 나누고 중앙에 빈 공간을 둔다 (3x4 자판 제외). */
     var splitEnabled: Boolean = false
@@ -369,7 +369,7 @@ class KeyboardView(
         get() = splitActive && mode != LayoutMode.NUMBER
 
     /** 분할 중앙 간격 비율 (행 전체 폭 가중치 대비). 레이아웃 조정 핸들로 바뀐다. */
-    var splitGapRatio: Float = 0.45f
+    var splitGapRatio: Float = KeyboardSettings.SPLIT_GAP_DEFAULT / 100f
         set(value) {
             field = value
             relayoutKeys()
@@ -398,7 +398,7 @@ class KeyboardView(
     var hapticEnabled: Boolean = true
 
     /** 햅틱 세기 단계 (1~5). [KeyHaptics]가 진동 세기로 환산한다. */
-    var hapticStrength: Int = 3
+    var hapticStrength: Int = KeyboardSettings.HAPTIC_STRENGTH_DEFAULT
 
     var soundEnabled: Boolean = false
 
@@ -571,13 +571,7 @@ class KeyboardView(
     /** 천지인·나랏글 등 3x4 자판(컴팩트 기호 포함)인지. */
     private fun is3x4Board(): Boolean = when (mode) {
         LayoutMode.SYMBOLS -> compactSymbols
-        LayoutMode.KOREAN -> when (koreanLayout) {
-            KoreanLayoutType.CHUNJIIN,
-            KoreanLayoutType.NARATGUL,
-            KoreanLayoutType.NARATGUL_CENTER,
-            -> true
-            else -> false
-        }
+        LayoutMode.KOREAN -> koreanLayout.is3x4
         else -> false
     }
 
@@ -656,7 +650,7 @@ class KeyboardView(
         }
     }
 
-    var deleteRepeatIntervalMs: Long = 50L
+    var deleteRepeatIntervalMs: Long = KeyboardSettings.BACKSPACE_SPEED_DEFAULT.intervalMs
 
     /** 지울 내용이 남았는지 — 반복 삭제 진동을 빈 입력창에서 울리지 않게 한다. */
     var hasTextToDelete: (() -> Boolean)? = null

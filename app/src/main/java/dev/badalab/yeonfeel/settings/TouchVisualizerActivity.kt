@@ -92,11 +92,7 @@ class TouchVisualizerActivity : Activity() {
         private val stats: Map<String, TouchModel.KeyStat>,
     ) : View(activity) {
 
-        private val is3x4 = settings.koreanLayout in setOf(
-            KoreanLayoutType.CHUNJIIN,
-            KoreanLayoutType.NARATGUL,
-            KoreanLayoutType.NARATGUL_CENTER,
-        )
+        private val is3x4 = settings.koreanLayout.is3x4
 
         // 실제 자판과 같은 규칙: 가로 모드의 QWERTY류는 숫자 열을 내린다.
         private val showNumberRow = settings.showNumberRow && !(landscape && !is3x4)

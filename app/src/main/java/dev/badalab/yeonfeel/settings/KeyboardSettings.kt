@@ -61,6 +61,11 @@ enum class KoreanLayoutType {
 
     /** 나랏글 중앙: 글자 열을 가운데 두고 기능 키를 양옆에 배치 */
     NARATGUL_CENTER,
+    ;
+
+    /** 천지인·나랏글 계열 3x4 자판인지. 키보드와 설정 화면이 모두 이 판정을 쓴다. */
+    val is3x4: Boolean
+        get() = this == CHUNJIIN || this == NARATGUL || this == NARATGUL_CENTER
 }
 
 enum class EnglishLayoutType {
@@ -213,7 +218,7 @@ class KeyboardSettings(context: Context) {
     var backspaceSpeed: BackspaceSpeed
         get() = runCatching {
             BackspaceSpeed.valueOf(prefs.getString(KEY_BACKSPACE_SPEED, null) ?: "")
-        }.getOrDefault(BackspaceSpeed.NORMAL)
+        }.getOrDefault(BACKSPACE_SPEED_DEFAULT)
         set(value) = prefs.edit().putString(KEY_BACKSPACE_SPEED, value.name).apply()
 
     var soundEnabled: Boolean
@@ -226,7 +231,7 @@ class KeyboardSettings(context: Context) {
 
     /** 햅틱 세기 단계 (1~5, 기본 3). */
     var hapticStrength: Int
-        get() = prefs.getInt(KEY_HAPTIC_STRENGTH, 3)
+        get() = prefs.getInt(KEY_HAPTIC_STRENGTH, HAPTIC_STRENGTH_DEFAULT)
         set(value) = prefs.edit().putInt(KEY_HAPTIC_STRENGTH, value.coerceIn(1, 5)).apply()
 
 
@@ -397,6 +402,8 @@ class KeyboardSettings(context: Context) {
         const val LONG_PRESS_DELAY_MIN = 100
         const val LONG_PRESS_DELAY_MAX = 700
         const val LONG_PRESS_DELAY_DEFAULT = 350
+        const val HAPTIC_STRENGTH_DEFAULT = 3
+        val BACKSPACE_SPEED_DEFAULT = BackspaceSpeed.NORMAL
         const val MARGIN_SIDE_MAX = 120
         const val HEIGHT_MIN = 160
         const val HEIGHT_DEFAULT = 240
