@@ -14,7 +14,7 @@ enum class TranslationEngine {
 
     /**
      * ML Kit 번역. 네이티브 엔진(ABI당 약 16MB)과 INTERNET 권한(언어 모델 다운로드)이 필요해
-     * 키보드가 아니라 같은 키로 서명한 별도 애드온 앱이 제공한다 (#25).
+     * 키보드가 아니라 같은 키로 서명한 별도 애드온 앱이 제공한다.
      */
     MLKIT,
 
@@ -23,7 +23,7 @@ enum class TranslationEngine {
     ;
 
     companion object {
-        /** 기본 엔진 — 추가 다운로드·네트워크가 필요 없는 시스템 번역. */
+        /** 기본 엔진 — 시스템 번역. */
         val DEFAULT = SYSTEM
 
         /** 저장된 이름을 엔진으로. 없거나 알 수 없는 값이면 [DEFAULT]. */
@@ -101,7 +101,7 @@ sealed interface TranslationResult {
 }
 
 /**
- * 번역 엔진 공통 인터페이스. 구현은 현재 언어 쌍의 번역기를 캐시한다.
+ * 번역 엔진 공통 인터페이스.
  *
  * - [translate]와 [close]는 메인 스레드에서 부른다.
  * - 콜백은 요청마다 메인 스레드에서 정확히 한 번 불린다. 단, [close] 뒤에는 어떤 콜백도 불리지 않는다
@@ -154,7 +154,7 @@ interface TranslationBackend {
                 } else {
                     UnavailableBackend()
                 }
-            // 애드온 앱에 바인드해 번역한다 (#25). 애드온이 없으면 '애드온 없음'으로 답하고,
+            // 애드온 앱에 바인드해 번역한다. 애드온이 없으면 '애드온 없음'으로 답하고,
             // 애드온이 멈춰 답이 오지 않아도 [TimeoutBackend]가 콜백을 한 번 보장한다.
             TranslationEngine.MLKIT ->
                 TimeoutBackend(AddonTranslationBackend(context, allowMeteredDownload), LIBRARY_TIMEOUT_MS)
@@ -237,7 +237,7 @@ internal class TimeoutBackend(
     }
 }
 
-/** 엔진을 쓸 수 없는 경우 (OS 버전 부족, 애드온 없음). 모든 요청에 [reason]으로 답한다. */
+/** 엔진을 쓸 수 없는 경우 (OS 버전 부족). 모든 요청에 [reason]으로 답한다. */
 private class UnavailableBackend(
     private val reason: TranslationResult.Reason = TranslationResult.Reason.ENGINE_UNAVAILABLE,
 ) : TranslationBackend {

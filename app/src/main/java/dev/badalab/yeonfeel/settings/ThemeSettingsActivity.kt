@@ -4,7 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import dev.badalab.yeonfeel.R
 
-/** 테마: 모드(시스템/다크/라이트), 키캡 배경 표시. 고대비는 접근성 메뉴로 이동. */
+/** 테마: 모드(시스템/다크/라이트), 키캡 배경 표시, 글자 크기. */
 class ThemeSettingsActivity : Activity() {
 
     private lateinit var settings: KeyboardSettings

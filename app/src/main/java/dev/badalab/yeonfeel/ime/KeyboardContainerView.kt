@@ -17,9 +17,9 @@ import dev.badalab.yeonfeel.settings.LanguageSwitchMethod
 import dev.badalab.yeonfeel.settings.ThemeMode
 
 /**
- * IME 입력 뷰 전체: 상단 툴바 + (키보드 | 클립보드 패널 | 여백 조정 오버레이).
- * 여백은 키 영역을 감싸는 래퍼의 패딩으로 적용하며,
- * 레이아웃 메뉴의 화살표 핸들 드래그로 조정한다.
+ * IME 입력 뷰 전체: 상단 툴바 + (키보드 | 클립보드 | 이모지 | 이모티콘 | 번역 |
+ * 툴바 편집 | 여백 조정 오버레이). 여백은 키 영역을 감싸는 래퍼의 패딩으로 적용하며,
+ * 툴바 레이아웃 버튼으로 여는 그립 핸들 드래그로 조정한다.
  */
 @SuppressLint("ViewConstructor")
 class KeyboardContainerView(
@@ -302,7 +302,6 @@ class KeyboardContainerView(
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
         // 세로 분할은 폭이 넓은 화면(내부 화면 등)에서만 적용한다. 폴드 커버 화면 세로는
         // smallestScreenWidthDp가 600 미만이라 저장값과 무관하게 단일 키보드로 남는다.
-        // 이 폭 기준이 곧 내부/외부 화면을 구분하므로 별도 상태값 없이 분리가 성립한다.
         val canSplitPortrait = resources.configuration.smallestScreenWidthDp >=
             dev.badalab.yeonfeel.settings.KeyboardSettings.LARGE_SCREEN_SW_DP
         keyboardView.splitEnabled =
@@ -416,7 +415,7 @@ class KeyboardContainerView(
             if (id == TRANSLATE_ID && !translateButtonVisible) return@forEach
             toolbarButtons[id]?.let { toolbar.addView(it) }
         }
-        // 아이콘·편집 버튼 모두 가중치 셀이라 균등 분배된다 (스페이서 불필요).
+        // 아이콘·편집 버튼 모두 가중치 셀이라 균등 분배된다.
         toolbar.addView(editButton)
     }
 
@@ -450,7 +449,7 @@ class KeyboardContainerView(
                 android.view.DragEvent.ACTION_DROP -> {
                     val dragged = event.localState as? View ?: return@setOnDragListener false
                     toolbar.removeView(dragged)
-                    // 스페이서·편집 버튼(태그 없음)은 건너뛰고 아이콘 사이 위치만 센다.
+                    // 편집 버튼(태그 없음)은 건너뛰고 아이콘 사이 위치만 센다.
                     var index = 0
                     for (i in 0 until toolbar.childCount) {
                         val child = toolbar.getChildAt(i)
@@ -1135,8 +1134,8 @@ class KeyboardContainerView(
     }
 
     /**
-     * 이모지 검색 모드: 이모지 헤더는 그대로 두고 탭 스트립 자리의 분류가
-     * 검색 칸으로 바뀐다. 그 아래 결과 스트립 + 일반 키보드로 입력한다.
+     * 이모지 검색 모드: [showKeyboard]로 이모지 패널과 헤더를 걷어 내고, 그 자리에
+     * 40dp 검색 헤더를 붙인다. 아래에 결과 스트립을 넣고 일반 키보드로 입력한다.
      */
     private fun openEmojiSearch() {
         showKeyboard()
@@ -1508,7 +1507,7 @@ class KeyboardContainerView(
                     androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
                     tapActionLabel,
                 ) { _, _ -> performClick() }
-                // 바가 나타날 때 내용을 읽는다 (announceForAccessibility 대체).
+                // 바가 나타날 때 내용을 읽는다.
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             }
         }
@@ -1804,8 +1803,7 @@ class KeyboardContainerView(
         setPadding(dp(10), dp(6), dp(10), dp(6))
         setOnClickListener { onClick() }
         addIconPressEffect(this)
-        // 고정 폭이면 아이콘 수·화면 폭(예: S24 Ultra ~384dp)에 따라 툴바가 넘쳐
-        // 오른쪽 버튼이 잘린다. 가중치로 균등 분배해 항상 폭 안에 들어오게 한다.
+        // 가중치로 균등 분배해 아이콘 수·화면 폭과 무관하게 툴바 안에 들어가게 한다.
         layoutParams = LayoutParams(0, dp(36), 1f)
     }
 

@@ -25,8 +25,9 @@ class HangulComposer : KoreanComposer {
     var doubleTapIotation: Boolean = false
 
     /**
-     * 단모음 자판용: 같은 자음을 [multiTapTimeoutMs] 안에 연타하면 쌍자음으로 토글한다
-     * (ㄱㄱ→ㄲ). 판정 시간이 짧을수록 '학교→하꾜'류 오조합이 줄어든다.
+     * 단모음 자판용: 같은 자음을 [multiTapTimeoutMs] 안에 연타하면 쌍자음으로 바꾼다
+     * (ㄱㄱ→ㄲ). 세 번째 연타는 새 자음으로 시작한다. 판정 시간이 짧을수록 '학교→하꾜'류
+     * 오조합이 줄어든다.
      */
     var doubleTapDoubling: Boolean = false
 

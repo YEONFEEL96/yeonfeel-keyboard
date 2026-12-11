@@ -12,12 +12,12 @@ import dev.badalab.yeonfeel.R
 import dev.badalab.yeonfeel.settings.KeyboardSettings
 
 /**
- * 키보드 여백 조정 오버레이. 키 영역의 상하좌우 가장자리에 화살표 핸들을 띄우고,
+ * 키보드 여백 조정 오버레이. 키 영역의 상하좌우 가장자리에 그립 핸들을 띄우고,
  * 드래그로 여백을 실시간 조정한다.
  *
  * - 좌우 핸들: 양쪽 여백을 함께 움직여 키보드가 항상 중앙 정렬을 유지한다.
- * - 상하 핸들: 잡은 가장자리만 움직인다. 반대쪽 가장자리는 화면상 고정되므로
- *   여백과 키 영역 높이가 함께 변한다 (가장자리 고정 방식).
+ * - 위 핸들: 키 영역 높이만 바꾼다. 아래 가장자리는 화면상 고정된다.
+ * - 아래 핸들: 아래 여백과 키 영역 높이를 함께 바꾼다. 위 가장자리는 화면상 고정된다.
  */
 @SuppressLint("ViewConstructor")
 class MarginAdjustOverlay(
@@ -124,7 +124,7 @@ class MarginAdjustOverlay(
         setMeasuredDimension(width, height)
     }
 
-    /** 분할 상태에서 우측 블록 영역 (KeyboardView.layoutSplitRow와 같은 수식). */
+    /** 분할 상태에서 우측 블록 영역 (KeyGeometry.placeSplitRow와 같은 수식). */
     private fun rightBlockArea(area: RectF): RectF {
         val g = splitGapPercent / 100f
         val margin = area.width() * 0.03f

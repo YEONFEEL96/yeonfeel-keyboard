@@ -120,7 +120,7 @@ class TouchStatsStore(context: Context) {
         }
         loadedMtime = if (file.exists()) file.lastModified() else 0L
 
-        // 만료된 표본을 버렸다면 파일을 지금 상태로 다시 써 정리한다.
+        // 구형 파일을 옮겨 왔다면 지금 상태로 새 파일을 쓴다.
         if (migrated) persist()
     }
 

@@ -361,8 +361,8 @@ class YeonfeelImeService : InputMethodService() {
     /**
      * 사용자가 커서를 직접 옮기면 조합 중이던 글자를 그 자리에서 확정한다.
      * 확정하지 않으면 다음 입력이 이전 조합 위치에서 일어나거나, 앱이 이미 닫은 조합을
-     * 새 커서 자리에 다시 써서 글자가 복제된다. 우리 편집의 늦은 콜백(연타 조합이 끊기는
-     * 원인이던 카카오톡의 일시적 -1 포함)과의 구분은 [SelectionTracker]가 한다.
+     * 새 커서 자리에 다시 써서 글자가 복제된다. 우리 편집의 늦은 콜백
+     * (카카오톡의 일시적 -1 포함)과의 구분은 [SelectionTracker]가 한다.
      */
     override fun onUpdateSelection(
         oldSelStart: Int,

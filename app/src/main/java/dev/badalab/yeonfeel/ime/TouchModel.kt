@@ -7,7 +7,7 @@ import kotlin.math.sqrt
 
 /**
  * 키별 타점 분포(가우시안) 기반 탭 보정 모델.
- * 표본이 적으면 기본 분포로 수렴해 기존 기하학 판정과 같아지고,
+ * 표본이 적으면 기본 분포로 수렴해 기하학 판정(가장 가까운 키)과 같아지고,
  * 개인화 이동량은 키 폭의 [MU_CLAMP]까지로 제한한다.
  */
 class TouchModel(private val store: TouchStatsStore) {

@@ -32,7 +32,7 @@ internal class GeminiNanoTranslationBackend(context: Context) : TranslationBacke
     private var model: GenerativeModel? = null
     private var futures: GenerativeModelFutures? = null
 
-    /** checkStatus가 AVAILABLE이었다. 모델이 사라졌다는 오류가 오면 다시 확인한다. */
+    /** checkStatus가 AVAILABLE이었거나 다운로드가 끝났다. 모델이 사라졌다는 오류가 오면 다시 확인한다. */
     private var ready = false
     private var downloading = false
 

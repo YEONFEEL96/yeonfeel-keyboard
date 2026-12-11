@@ -8,7 +8,7 @@ import com.google.mlkit.genai.common.GenAiException
  */
 object GeminiPrompt {
 
-    /** 온디바이스 모델 입력 한도(약 4,000토큰)보다 넉넉히 작게 자른다. 키보드 입력은 보통 훨씬 짧다. */
+    /** 입력 상한. 모델 입력 한도(약 4,000토큰)보다 넉넉히 작고, 넘는 입력은 TEXT_TOO_LONG으로 거절된다. */
     const val MAX_INPUT_CHARS = 2_000
 
     fun build(text: String, source: TranslationLanguage, target: TranslationLanguage): String =
@@ -17,7 +17,7 @@ object GeminiPrompt {
             "quotes, or tags. Keep line breaks, emoji, names, and punctuation style.\n" +
             "<text>\n${truncate(text)}\n</text>"
 
-    /** [MAX_INPUT_CHARS]로 자르되 서로게이트 쌍(이모지 등)을 반으로 가르지 않는다. */
+    /** [MAX_INPUT_CHARS]를 넘는 입력만 자르되 서로게이트 쌍(이모지 등)을 반으로 가르지 않는다. */
     internal fun truncate(text: String): String {
         if (text.length <= MAX_INPUT_CHARS) return text
         val end = if (text[MAX_INPUT_CHARS - 1].isHighSurrogate()) MAX_INPUT_CHARS - 1 else MAX_INPUT_CHARS

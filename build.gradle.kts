@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.3.21" apply false
 }
 
-// 키보드는 네트워크 권한이 없어야 한다 — 네트워크가 필요한 ML Kit은 별도 애드온 앱이 맡는다 (#25).
+// 키보드는 네트워크 권한이 없어야 한다 — 네트워크가 필요한 ML Kit은 별도 애드온 앱이 맡는다.
 // 라이브러리가 병합해 오는 권한도 잡도록, 변형마다 병합된 매니페스트를 검사해 check와 assemble에 건다.
 project(":app") {
     pluginManager.withPlugin("com.android.application") {

@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// 연필키보드용 ML Kit 번역 애드온 (#25). ML Kit 네이티브 엔진(ABI당 약 16MB)과 언어 모델 다운로드용
+// 연필키보드용 ML Kit 번역 애드온. ML Kit 네이티브 엔진(ABI당 약 16MB)과 언어 모델 다운로드용
 // INTERNET 권한을 키보드 대신 이 앱이 가진다. 키보드는 서명 권한으로 보호된 서비스에 바인드해 번역한다.
 android {
     namespace = "dev.badalab.yeonfeel.translate.mlkit"

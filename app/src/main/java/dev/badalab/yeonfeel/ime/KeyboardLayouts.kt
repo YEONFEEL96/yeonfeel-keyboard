@@ -7,7 +7,8 @@ import dev.badalab.yeonfeel.settings.KoreanLayoutType
 /**
  * 키의 동작 종류. [CHAR]는 [Key.char]를 입력하고, [SPACER]는 그리지 않는 빈 자리,
  * [GHOST]는 그리지 않지만 누르면 [Key.char]가 입력되는 투명 확장 히트 영역,
- * [PAGE]는 특수문자 1/2 페이지 전환이다.
+ * [PAGE]는 특수문자 페이지 전환이다 ([KeyboardLayouts.PAGE_TO_NUMPAD]·
+ * [KeyboardLayouts.PAGE_TO_SYMBOLS]·[KeyboardLayouts.PAGE_CYCLE] 포함).
  */
 enum class KeyType { CHAR, SHIFT, DELETE, SPACE, ENTER, LANG, SYMBOLS, SPACER, GHOST, PAGE }
 
@@ -31,7 +32,7 @@ object KeyboardLayouts {
     const val PAGE_TO_SYMBOLS = '\uE011'
     const val PAGE_CYCLE = '\uE012'
 
-    /** \uC22B\uC790 \uD0A4\uD328\uB4DC \uBCC0\uD615 \uBE44\uD2B8 (NUMBER \uBAA8\uB4DC \uC804\uC6A9): \uC804\uD654\u00B7\uC18C\uC218\uC810\u00B7\uBD80\uD638. */
+    /** 숫자 키패드 변형 비트 (NUMBER 모드 전용): 전화·소수점·부호. */
     const val NUM_PHONE = 1
     const val NUM_DECIMAL = 2
     const val NUM_SIGNED = 4

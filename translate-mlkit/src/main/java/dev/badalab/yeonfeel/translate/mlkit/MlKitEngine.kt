@@ -16,7 +16,7 @@ import dev.badalab.yeonfeel.translate.protocol.FailureCode
 import dev.badalab.yeonfeel.translate.protocol.TranslateResponse
 
 /**
- * ML Kit 번역 (키보드에서 옮겨 온 로직). 번역은 기기 안에서 하고, 네트워크는 언어 모델(약 30MB)을
+ * ML Kit 번역. 번역은 기기 안에서 하고, 네트워크는 언어 모델(약 30MB)을
  * 처음 받을 때만 쓴다. 모델이 없으면 다운로드를 시작하고 곧바로 [FailureCode.DOWNLOADING]을 돌려준다 —
  * 키보드가 잠시 뒤 다시 요청한다. 요청의 allowMeteredDownload가 false면 Wi-Fi에서만 받고, 모델이 없는
  * 동안 Wi-Fi가 아니면 [FailureCode.NEEDS_WIFI]를 돌려준다 — 다운로드 조건(requireWifi)과 같은
