@@ -200,7 +200,7 @@ internal class AddonTranslationBackend(
             val now = SystemClock.uptimeMillis()
             queued.forEach {
                 if (closed) return
-                if (now - it.queuedAt >= LIBRARY_TIMEOUT_MS) {
+                if (now - it.queuedAt >= TranslateProtocol.REQUEST_TIMEOUT_MS) {
                     deliver(it.callback, TranslationResult.Failure(TranslationResult.Reason.ERROR, "timeout"))
                 } else {
                     send(connected, it)

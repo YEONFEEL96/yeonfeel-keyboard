@@ -55,6 +55,7 @@ enum class Availability {
         /**
          * 번역 실패 이유를 상태로 옮긴다. 쓸 수 없음이 확실한 이유만 옮기고,
          * 일시적인 실패(한도·오류 등)는 [UNKNOWN] — 엔진 자체가 안 된다는 뜻이 아니므로.
+         * 애드온 없음도 [UNKNOWN]이다. 설정 화면은 애드온 설치 여부를 상태보다 먼저 따로 확인한다.
          */
         fun fromFailure(reason: TranslationResult.Reason): Availability = when (reason) {
             TranslationResult.Reason.ENGINE_UNAVAILABLE -> UNAVAILABLE
