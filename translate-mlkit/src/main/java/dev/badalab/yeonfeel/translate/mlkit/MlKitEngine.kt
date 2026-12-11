@@ -12,6 +12,7 @@ import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
+import dev.badalab.yeonfeel.translate.protocol.AvailabilityCode
 import dev.badalab.yeonfeel.translate.protocol.FailureCode
 import dev.badalab.yeonfeel.translate.protocol.TranslateResponse
 
@@ -94,6 +95,30 @@ internal class MlKitEngine(context: Context) {
             }
             missing.filter { it !in downloading }.forEach { startDownload(it, allowMeteredDownload) }
             callback(TranslateResponse.Failure(FailureCode.DOWNLOADING))
+        }
+    }
+
+    /**
+     * 언어 쌍의 지금 상태. 모델이 있는지만 보고 다운로드는 시작하지 않는다.
+     * 콜백은 정확히 한 번, [close] 뒤에는 불리지 않는다.
+     */
+    fun checkAvailability(sourceCode: String, targetCode: String, callback: (AvailabilityCode) -> Unit) {
+        if (closed) return
+        val sourceTag = TranslateLanguage.fromLanguageTag(sourceCode)
+        val targetTag = TranslateLanguage.fromLanguageTag(targetCode)
+        if (sourceTag == null || targetTag == null) return callback(AvailabilityCode.LANGUAGE_UNSUPPORTED)
+        if (sourceTag == targetTag || (sourceTag to targetTag) in readyPairs) return callback(AvailabilityCode.READY)
+        missingModels(listOf(sourceTag, targetTag)).addOnCompleteListener { check ->
+            if (closed) return@addOnCompleteListener
+            val missing = if (check.isSuccessful) check.result else null
+            callback(
+                when {
+                    missing == null -> AvailabilityCode.UNKNOWN
+                    missing.isEmpty() -> AvailabilityCode.READY
+                    missing.any { it in downloading } -> AvailabilityCode.DOWNLOADING
+                    else -> AvailabilityCode.NEEDS_DOWNLOAD
+                },
+            )
         }
     }
 

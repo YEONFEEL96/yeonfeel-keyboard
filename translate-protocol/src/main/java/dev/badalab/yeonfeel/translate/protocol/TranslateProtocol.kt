@@ -9,6 +9,10 @@ package dev.badalab.yeonfeel.translate.protocol
  * - 요청: `what` = [MSG_TRANSLATE], `arg1` = 요청 번호, `replyTo` = 키보드의 응답 Messenger,
  *   `data` = [TranslateRequest.encode]로 채운 Bundle.
  * - 응답: `what` = [MSG_RESULT], `arg1` = 같은 요청 번호, `data` = [TranslateResponse.encode].
+ * - 상태 조회: `what` = [MSG_CHECK], `data` = [AvailabilityRequest.encode]. 원문은 담지 않고, 애드온은
+ *   모델을 받지 않고 지금 상태만 [MSG_AVAILABILITY]와 [AvailabilityResponse.encode]로 답한다.
+ *   조회를 모르는 옛 애드온은 [MSG_RESULT]와 [PROTOCOL_MISMATCH]로 답하므로, 키보드는 이를
+ *   [AvailabilityCode.UNKNOWN]으로 읽는다.
  *
  * 필드를 더하는 호환 변경은 버전을 올리지 않는다(모르는 키는 무시한다). 기존 필드의 뜻이 바뀌는
  * 호환되지 않는 변경만 [PROTOCOL_VERSION]을 올리고, 받는 쪽은 [isSupportedVersion]으로 거른다.
@@ -31,6 +35,8 @@ object TranslateProtocol {
 
     const val MSG_TRANSLATE = 1
     const val MSG_RESULT = 2
+    const val MSG_CHECK = 3
+    const val MSG_AVAILABILITY = 4
 
     /**
      * 원문 최대 길이(UTF-16 단위). 키보드 입력으로는 넉넉하고, Binder 트랜잭션 한도(1MB)보다
@@ -195,6 +201,77 @@ sealed interface TranslateResponse {
             val detail = TranslateProtocol.clipDetail(fields.string(TranslateProtocol.KEY_DETAIL))
             val code = FailureCode.fromCode(status) ?: return Failure(FailureCode.ERROR, detail ?: "unknown status $status")
             return Failure(code, detail)
+        }
+    }
+}
+
+/**
+ * 언어 쌍의 지금 상태. 이름과 순서가 키보드의 `Availability`와 1:1로 대응한다 (키보드 단위 테스트가
+ * 확인한다). [code]는 전송값이라 한번 정하면 바꾸지 않는다.
+ */
+enum class AvailabilityCode(val code: Int) {
+    READY(1),
+    NEEDS_DOWNLOAD(2),
+    DOWNLOADING(3),
+    LANGUAGE_UNSUPPORTED(4),
+    UNAVAILABLE(5),
+    UNKNOWN(6),
+    ;
+
+    companion object {
+        fun fromCode(code: Int): AvailabilityCode? = entries.firstOrNull { it.code == code }
+    }
+}
+
+/** 상태 조회 요청. [source]·[target]은 BCP-47 언어 코드. 원문은 담지 않는다. */
+data class AvailabilityRequest(
+    val source: String,
+    val target: String,
+) {
+    fun encode(out: FieldWriter) {
+        out.putInt(TranslateProtocol.KEY_VERSION, TranslateProtocol.PROTOCOL_VERSION)
+        out.putString(TranslateProtocol.KEY_SOURCE, source)
+        out.putString(TranslateProtocol.KEY_TARGET, target)
+    }
+
+    /** 디코드 결과: 올바른 요청이거나, 그대로 돌려보낼 응답. */
+    sealed interface Decoded {
+        data class Valid(val request: AvailabilityRequest) : Decoded
+        data class Invalid(val response: AvailabilityResponse) : Decoded
+    }
+
+    companion object {
+        fun decode(fields: FieldReader): Decoded {
+            val version = fields.int(TranslateProtocol.KEY_VERSION)
+            if (version == null || !TranslateProtocol.isSupportedVersion(version)) {
+                return Decoded.Invalid(AvailabilityResponse(AvailabilityCode.UNKNOWN))
+            }
+            val source = fields.string(TranslateProtocol.KEY_SOURCE)
+            val target = fields.string(TranslateProtocol.KEY_TARGET)
+            if (!TranslateProtocol.isValidLanguageCode(source) || !TranslateProtocol.isValidLanguageCode(target)) {
+                return Decoded.Invalid(AvailabilityResponse(AvailabilityCode.LANGUAGE_UNSUPPORTED))
+            }
+            return Decoded.Valid(AvailabilityRequest(source!!, target!!))
+        }
+    }
+}
+
+/** 상태 조회 응답. */
+data class AvailabilityResponse(val code: AvailabilityCode) {
+    fun encode(out: FieldWriter) {
+        out.putInt(TranslateProtocol.KEY_VERSION, TranslateProtocol.PROTOCOL_VERSION)
+        out.putInt(TranslateProtocol.KEY_STATUS, code.code)
+    }
+
+    companion object {
+        /** 버전이 맞지 않거나, 형식이 깨졌거나, 모르는 값(더 새 애드온)이면 [AvailabilityCode.UNKNOWN]. */
+        fun decode(fields: FieldReader): AvailabilityResponse {
+            val version = fields.int(TranslateProtocol.KEY_VERSION)
+            val status = fields.int(TranslateProtocol.KEY_STATUS)
+            if (version == null || !TranslateProtocol.isSupportedVersion(version) || status == null) {
+                return AvailabilityResponse(AvailabilityCode.UNKNOWN)
+            }
+            return AvailabilityResponse(AvailabilityCode.fromCode(status) ?: AvailabilityCode.UNKNOWN)
         }
     }
 }

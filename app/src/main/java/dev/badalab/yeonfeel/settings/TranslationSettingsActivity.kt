@@ -3,6 +3,7 @@ package dev.badalab.yeonfeel.settings
 import android.app.Activity
 import android.app.ActivityOptions
 import android.app.AlertDialog
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -12,8 +13,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
 import android.view.View
 import android.view.translation.TranslationManager
 import androidx.annotation.RequiresApi
@@ -64,6 +63,9 @@ class TranslationSettingsActivity : Activity() {
     /** 화면이 앞에 있는지. 떠나 있는 동안에는 상태 확인을 하지 않는다 (돌아오면 다시 확인). */
     private var resumed = false
 
+    /** 시스템 번역 언어 팩 화면을 열 수 있는지. 번역 시스템 서비스가 없는 휴대폰도 있어 화면에 돌아올 때마다 확인한다. */
+    private var systemPacksAvailable = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = KeyboardSettings(this)
@@ -74,6 +76,7 @@ class TranslationSettingsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        systemPacksAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && systemLanguagePacksIntent() != null
         // 시스템 설정에서 언어 팩을 받았거나 애드온을 설치하고 돌아왔을 수 있다 — 다시 확인한다.
         checkAvailability()
     }
@@ -119,7 +122,7 @@ class TranslationSettingsActivity : Activity() {
             } else {
                 null
             }
-            radios[engine] = ui.radioRow(engineLabel(engine), engine == selected, download)
+            radios[engine] = ui.radioRow(engineTitle(engine), engine == selected, download, getString(engineDescRes(engine)))
         }
         ui.bindRadioGroup(radios) { engine ->
             if (settings.translationEngine == engine) return@bindRadioGroup
@@ -161,7 +164,7 @@ class TranslationSettingsActivity : Activity() {
                 startTest()
             },
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (systemPacksAvailable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             testRows += ui.textRow(getString(R.string.translate_system_settings)) { openSystemLanguagePacks() }
         }
         ui.card(*testRows.toTypedArray())
@@ -172,26 +175,17 @@ class TranslationSettingsActivity : Activity() {
         ui.show()
     }
 
-    /** "엔진 이름 / 한 줄 설명 / 상태" — 설명·상태는 작은 글씨·보조색으로. */
-    private fun engineLabel(engine: TranslationEngine): CharSequence {
+    /** "엔진 이름 [상태 태그]". 설명은 행이 제목 아래에 따로 붙인다. */
+    private fun engineTitle(engine: TranslationEngine): CharSequence {
         val text = SpannableStringBuilder(engineName(this, engine))
         val status = engineStatus(engine)
-        // 이 휴대폰에 없는 엔진은 상태 줄 대신 제목 옆 태그로 알린다.
-        val tagged = status == EngineStatus.NOT_ON_THIS_PHONE
-        if (tagged) {
+        // 애드온이 없을 때는 행 오른쪽의 다운로드 아이콘이 알리므로 태그를 두지 않는다.
+        if (status != EngineStatus.ADDON_NOT_INSTALLED) {
             val tagStart = text.length
             text.append(getString(statusRes(status)))
             val tag = TagSpan(SettingComponents.SUB_TEXT, SettingComponents.DIVIDER_STRONG, resources.displayMetrics.density)
             text.setSpan(tag, tagStart, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        val start = text.length
-        text.append('\n').append(getString(engineDescRes(engine)))
-        // 애드온이 없을 때는 행 오른쪽의 다운로드 아이콘이 알리므로 상태 줄을 두지 않는다.
-        if (!tagged && status != EngineStatus.ADDON_NOT_INSTALLED) {
-            text.append('\n').append(getString(statusRes(status)))
-        }
-        text.setSpan(RelativeSizeSpan(0.76f), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        text.setSpan(ForegroundColorSpan(SettingComponents.SUB_TEXT), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         return text
     }
 
@@ -354,12 +348,17 @@ class TranslationSettingsActivity : Activity() {
         )
     }
 
+    /** 시스템 번역 언어 팩 화면을 여는 PendingIntent. 번역 시스템 서비스가 없는 휴대폰에서는 null. */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun systemLanguagePacksIntent(): PendingIntent? = runCatching {
+        getSystemService(TranslationManager::class.java)?.onDeviceTranslationSettingsActivityIntent
+    }.getOrNull()
+
     /** 시스템 번역 언어 팩 화면. 시스템이 만든 PendingIntent라 화면 맨 앞인 이 앱이 대신 띄운다. */
     @RequiresApi(Build.VERSION_CODES.S)
     private fun openSystemLanguagePacks() {
         runCatching {
-            val manager = getSystemService(TranslationManager::class.java) ?: return
-            val pending = manager.onDeviceTranslationSettingsActivityIntent ?: return
+            val pending = systemLanguagePacksIntent() ?: return
             val options = ActivityOptions.makeBasic()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
                 options.setPendingIntentBackgroundActivityStartMode(

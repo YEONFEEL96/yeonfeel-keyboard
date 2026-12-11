@@ -13,8 +13,13 @@ import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
 import android.os.SystemClock
+import dev.badalab.yeonfeel.translate.protocol.AvailabilityCode
+import dev.badalab.yeonfeel.translate.protocol.AvailabilityRequest
+import dev.badalab.yeonfeel.translate.protocol.AvailabilityResponse
 import dev.badalab.yeonfeel.translate.protocol.BundleFields
 import dev.badalab.yeonfeel.translate.protocol.FailureCode
+import dev.badalab.yeonfeel.translate.protocol.FieldWriter
+import dev.badalab.yeonfeel.translate.protocol.MALFORMED
 import dev.badalab.yeonfeel.translate.protocol.TranslateProtocol
 import dev.badalab.yeonfeel.translate.protocol.TranslateRequest
 import dev.badalab.yeonfeel.translate.protocol.TranslateResponse
@@ -31,6 +36,8 @@ import dev.badalab.yeonfeel.translate.protocol.TranslateResponse
  * - 애드온 프로세스가 죽으면 답을 기다리던 요청은 한 번씩 [TranslationResult.Reason.ERROR]로 끝난다.
  *   시스템이 다시 연결해 주면 이후 요청은 그대로 이어진다.
  * - 응답이 오지 않는 경우는 [TimeoutBackend]가 끝낸다.
+ * - 상태 조회([checkAvailability])도 같은 연결, 같은 요청 번호, 같은 대기열을 쓴다. 조회는 원문을 담지 않고,
+ *   조회를 모르는 옛 애드온의 답이나 실패는 [Availability.UNKNOWN]이 된다.
  *
  * 메인 스레드에서만 쓰므로 동기화가 필요 없다 (ServiceConnection 콜백과 응답 Handler도 메인 스레드).
  */
@@ -39,12 +46,48 @@ internal class AddonTranslationBackend(
     private val allowMeteredDownload: Boolean,
 ) : TranslationBackend {
 
-    private class Outgoing(
-        val id: Int,
+    /** 애드온에 보낼 요청 하나. 답이나 실패로 정확히 한 번 끝난다. */
+    private sealed class Outgoing(val id: Int) {
+        val queuedAt: Long = SystemClock.uptimeMillis()
+        abstract val what: Int
+        abstract fun encode(out: FieldWriter)
+
+        /** 애드온의 답([TranslateProtocol.MSG_RESULT] 또는 [TranslateProtocol.MSG_AVAILABILITY]). */
+        abstract fun answer(message: Message)
+
+        /** 답을 받지 못하고 끝낸다. */
+        abstract fun fail(result: TranslationResult.Failure)
+    }
+
+    private class TranslateCall(
+        id: Int,
         val request: TranslateRequest,
         val callback: (TranslationResult) -> Unit,
-        val queuedAt: Long = SystemClock.uptimeMillis(),
-    )
+    ) : Outgoing(id) {
+        override val what = TranslateProtocol.MSG_TRANSLATE
+        override fun encode(out: FieldWriter) = request.encode(out)
+        override fun answer(message: Message) = callback(
+            if (message.what == TranslateProtocol.MSG_RESULT) {
+                TranslateResponse.decode(BundleFields(message.data)).toTranslationResult()
+            } else {
+                TranslationResult.Failure(TranslationResult.Reason.ERROR, MALFORMED)
+            },
+        )
+        override fun fail(result: TranslationResult.Failure) = callback(result)
+    }
+
+    private class CheckCall(
+        id: Int,
+        val request: AvailabilityRequest,
+        val callback: (Availability) -> Unit,
+    ) : Outgoing(id) {
+        override val what = TranslateProtocol.MSG_CHECK
+        override fun encode(out: FieldWriter) = request.encode(out)
+        override fun answer(message: Message) = callback(availabilityFromReply(message.what) {
+            AvailabilityResponse.decode(BundleFields(message.data))
+        })
+        override fun fail(result: TranslationResult.Failure) = callback(Availability.fromFailure(result.reason))
+    }
 
     private val appContext = context.applicationContext
     private val replies = Messenger(
@@ -57,7 +100,7 @@ internal class AddonTranslationBackend(
     private var service: Messenger? = null
 
     /** 애드온에 보내고 답을 기다리는 요청. */
-    private val pending = LinkedHashMap<Int, (TranslationResult) -> Unit>()
+    private val pending = LinkedHashMap<Int, Outgoing>()
 
     /** 연결되기를 기다리는 요청. */
     private val waiting = mutableListOf<Outgoing>()
@@ -76,22 +119,40 @@ internal class AddonTranslationBackend(
         if (text.length > TranslateProtocol.MAX_TEXT_LENGTH) {
             return callback(TranslationResult.Failure(TranslationResult.Reason.TEXT_TOO_LONG))
         }
+        enqueue(TranslateCall(nextId(), TranslateRequest(text, source.code, target.code, allowMeteredDownload), callback))
+    }
+
+    /** 애드온에 언어 쌍의 상태를 묻는다. 애드온은 모델을 받지 않고 지금 상태만 답한다. */
+    override fun checkAvailability(
+        source: TranslationLanguage,
+        target: TranslationLanguage,
+        callback: (Availability) -> Unit,
+    ) {
+        if (closed) return
+        if (source == target) return callback(Availability.READY)
+        enqueue(CheckCall(nextId(), AvailabilityRequest(source.code, target.code), callback))
+    }
+
+    private fun nextId(): Int {
         lastId = if (lastId == Int.MAX_VALUE) 1 else lastId + 1
-        val outgoing = Outgoing(lastId, TranslateRequest(text, source.code, target.code, allowMeteredDownload), callback)
+        return lastId
+    }
+
+    private fun enqueue(outgoing: Outgoing) {
         service?.let { return send(it, outgoing) }
         if (connection == null) {
             // 같은 패키지 이름의 다른 앱(다른 키로 서명)에 입력 문장을 보내지 않도록 바인드 전에 서명을 확인한다.
             // 서명 권한은 애드온 서비스를 다른 앱으로부터 지킬 뿐, 애드온이 진짜인지는 보장하지 않는다.
             val trust = addonTrust(appContext)
             if (trust != AddonTrust.TRUSTED) {
-                return callback(TranslationResult.Failure(TranslationResult.Reason.ADDON_NOT_INSTALLED, trust.detail))
+                return outgoing.fail(TranslationResult.Failure(TranslationResult.Reason.ADDON_NOT_INSTALLED, trust.detail))
             }
-            if (!bind()) return callback(TranslationResult.Failure(TranslationResult.Reason.ADDON_NOT_INSTALLED))
+            if (!bind()) return outgoing.fail(TranslationResult.Failure(TranslationResult.Reason.ADDON_NOT_INSTALLED))
         }
         // 애드온이 연결되지 않은 채 오래가도 원문을 붙든 요청이 쌓이지 않게 한다 — 가장 오래된 요청부터
         // 끝낸다 (TimeoutBackend가 이미 답했다면 이 콜백은 무시된다).
         while (waiting.size >= MAX_WAITING) {
-            deliver(waiting.removeAt(0).callback, TranslationResult.Failure(TranslationResult.Reason.BUSY))
+            fail(waiting.removeAt(0), TranslationResult.Failure(TranslationResult.Reason.BUSY))
             if (closed) return
         }
         waiting += outgoing
@@ -116,37 +177,37 @@ internal class AddonTranslationBackend(
     }
 
     private fun send(target: Messenger, outgoing: Outgoing) {
-        val message = Message.obtain(null, TranslateProtocol.MSG_TRANSLATE, outgoing.id, 0).apply {
-            data = Bundle().also { outgoing.request.encode(BundleFields(it)) }
+        val message = Message.obtain(null, outgoing.what, outgoing.id, 0).apply {
+            data = Bundle().also { outgoing.encode(BundleFields(it)) }
             replyTo = replies
         }
-        pending[outgoing.id] = outgoing.callback
+        pending[outgoing.id] = outgoing
         try {
             target.send(message)
         } catch (_: RemoteException) {
             // 애드온 프로세스가 막 죽었다. 연결 끊김 콜백이 뒤따른다.
             pending.remove(outgoing.id)
-            deliver(outgoing.callback, TranslationResult.Failure(TranslationResult.Reason.ERROR, "add-on unreachable"))
+            fail(outgoing, TranslationResult.Failure(TranslationResult.Reason.ERROR, "add-on unreachable"))
         }
     }
 
     private fun onReply(message: Message) {
-        if (closed || message.what != TranslateProtocol.MSG_RESULT) return
-        val callback = pending.remove(message.arg1) ?: return
-        deliver(callback, TranslateResponse.decode(BundleFields(message.data)).toTranslationResult())
+        if (closed) return
+        if (message.what != TranslateProtocol.MSG_RESULT && message.what != TranslateProtocol.MSG_AVAILABILITY) return
+        pending.remove(message.arg1)?.answer(message)
     }
 
     /** [close] 뒤에는 부르지 않는다 — 앞선 콜백 안에서 닫혔을 수 있다. */
-    private fun deliver(callback: (TranslationResult) -> Unit, result: TranslationResult) {
-        if (!closed) callback(result)
+    private fun fail(outgoing: Outgoing, result: TranslationResult.Failure) {
+        if (!closed) outgoing.fail(result)
     }
 
     /** 답을 기다리던 요청을 한 번씩 실패로 끝낸다. [andWaiting]이면 연결을 기다리던 요청도. */
-    private fun failPending(result: TranslationResult, andWaiting: Boolean) {
-        val callbacks = pending.values.toList()
+    private fun failPending(result: TranslationResult.Failure, andWaiting: Boolean) {
+        val calls = pending.values.toList()
         pending.clear()
-        val queued = if (andWaiting) waiting.map { it.callback }.also { waiting.clear() } else emptyList()
-        (callbacks + queued).forEach { deliver(it, result) }
+        val queued = if (andWaiting) waiting.toList().also { waiting.clear() } else emptyList()
+        (calls + queued).forEach { fail(it, result) }
     }
 
     /** 연결을 버린다. 다음 요청이 다시 바인드한다. */
@@ -201,7 +262,7 @@ internal class AddonTranslationBackend(
             queued.forEach {
                 if (closed) return
                 if (now - it.queuedAt >= TranslateProtocol.REQUEST_TIMEOUT_MS) {
-                    deliver(it.callback, TranslationResult.Failure(TranslationResult.Reason.ERROR, "timeout"))
+                    fail(it, TranslationResult.Failure(TranslationResult.Reason.ERROR, "timeout"))
                 } else {
                     send(connected, it)
                 }
@@ -262,6 +323,23 @@ private const val MAX_WAITING = 8
 internal fun TranslateResponse.toTranslationResult(): TranslationResult = when (this) {
     is TranslateResponse.Success -> TranslationResult.Success(text)
     is TranslateResponse.Failure -> TranslationResult.Failure(code.toReason(), detail)
+}
+
+/**
+ * 상태 조회의 답을 옮긴다. 조회를 모르는 옛 애드온은 [TranslateProtocol.MSG_RESULT]와 버전 불일치로 답한다 —
+ * 엔진을 쓸 수 없다는 뜻이 아니므로 [Availability.UNKNOWN]이다 (UNAVAILABLE이면 설정 화면이 고를 수 없게 막는다).
+ */
+internal fun availabilityFromReply(what: Int, decode: () -> AvailabilityResponse): Availability =
+    if (what == TranslateProtocol.MSG_AVAILABILITY) decode().code.toAvailability() else Availability.UNKNOWN
+
+/** 상태 값은 [Availability]와 1:1로 대응한다 (같은 이름). */
+internal fun AvailabilityCode.toAvailability(): Availability = when (this) {
+    AvailabilityCode.READY -> Availability.READY
+    AvailabilityCode.NEEDS_DOWNLOAD -> Availability.NEEDS_DOWNLOAD
+    AvailabilityCode.DOWNLOADING -> Availability.DOWNLOADING
+    AvailabilityCode.LANGUAGE_UNSUPPORTED -> Availability.LANGUAGE_UNSUPPORTED
+    AvailabilityCode.UNAVAILABLE -> Availability.UNAVAILABLE
+    AvailabilityCode.UNKNOWN -> Availability.UNKNOWN
 }
 
 /** 실패 코드는 [TranslationResult.Reason]과 1:1로 대응한다 (같은 이름). */

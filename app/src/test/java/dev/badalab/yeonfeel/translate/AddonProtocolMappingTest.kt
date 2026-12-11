@@ -1,6 +1,9 @@
 package dev.badalab.yeonfeel.translate
 
+import dev.badalab.yeonfeel.translate.protocol.AvailabilityCode
+import dev.badalab.yeonfeel.translate.protocol.AvailabilityResponse
 import dev.badalab.yeonfeel.translate.protocol.FailureCode
+import dev.badalab.yeonfeel.translate.protocol.TranslateProtocol
 import dev.badalab.yeonfeel.translate.protocol.TranslateResponse
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -33,5 +36,34 @@ class AddonProtocolMappingTest {
             TranslationResult.Failure(TranslationResult.Reason.ERROR, "download failed: x"),
             TranslateResponse.Failure(FailureCode.ERROR, "download failed: x").toTranslationResult(),
         )
+    }
+
+    @Test
+    fun `상태 값과 Availability는 이름이 같은 것끼리 1대1로 대응한다`() {
+        assertEquals(Availability.entries.map { it.name }, AvailabilityCode.entries.map { it.name })
+        AvailabilityCode.entries.forEach { assertEquals(it.name, it.toAvailability().name) }
+    }
+
+    @Test
+    fun `상태 조회의 답은 상태 값을 옮긴다`() {
+        AvailabilityCode.entries.forEach { code ->
+            assertEquals(code.toAvailability(), availabilityFromReply(TranslateProtocol.MSG_AVAILABILITY) { AvailabilityResponse(code) })
+        }
+    }
+
+    @Test
+    fun `조회를 모르는 옛 애드온의 답은 쓸 수 없음이 아니라 확인하지 못함이다`() {
+        // 옛 애드온은 모르는 메시지에 MSG_RESULT와 버전 불일치로 답한다. UNAVAILABLE로 읽으면 엔진을 고를 수 없게 된다.
+        val old = availabilityFromReply(TranslateProtocol.MSG_RESULT) { error("상태 응답으로 읽으면 안 된다") }
+        assertEquals(Availability.UNKNOWN, old)
+    }
+
+    @Test
+    fun `조회가 실패로 끝나면 확인하지 못함이다`() {
+        listOf(
+            TranslationResult.Reason.ADDON_NOT_INSTALLED,
+            TranslationResult.Reason.ERROR,
+            TranslationResult.Reason.BUSY,
+        ).forEach { assertEquals(it.name, Availability.UNKNOWN, Availability.fromFailure(it)) }
     }
 }
