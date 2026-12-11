@@ -117,6 +117,27 @@ class SecureClipboardStoreTest {
     }
 
     @Test
+    fun `합친 결과를 쓰지 못하면 되찾은 항목을 넘기지 않고 다음 로드에서 다시 합친다`() {
+        assertTrue(store().save(listOf(entry("old"))))
+        codec.readable = false
+        val ime = store()
+        assertNull(ime.loadIfChanged())
+        assertTrue(ime.save(listOf(entry("new"))))
+
+        codec.readable = true
+        codec.failNextEncode = true
+        assertNull(ime.loadIfChanged())
+        assertTrue(unreadableFile.exists())
+        assertEquals(listOf("new"), decodedTexts(mainFile))
+
+        val loaded = ime.loadIfChanged()
+        assertNotNull(loaded)
+        assertTrue(loaded!!.recovered)
+        assertEquals(listOf("new", "old"), decodedTexts(mainFile))
+        assertFalse(unreadableFile.exists())
+    }
+
+    @Test
     fun `옮겨 둔 파일이 있으면 읽지 못한 파일을 지우지 않고 저장을 포기한다`() {
         assertTrue(store().save(listOf(entry("first"))))
         codec.readable = false

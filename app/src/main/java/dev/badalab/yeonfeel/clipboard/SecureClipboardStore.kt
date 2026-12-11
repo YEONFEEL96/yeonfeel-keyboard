@@ -70,7 +70,12 @@ class SecureClipboardStore internal constructor(
         val recovered = read(unreadableFile)?.entries ?: return loaded?.let { Loaded(it, recovered = false) }
         val current = loaded ?: (if (mtime == 0L) emptyList() else readMain(mtime)) ?: return null
         val merged = ClipboardHistory.mergeEntries(current, recovered)
-        if (save(merged)) unreadableFile.delete()
+        if (!save(merged)) {
+            // 합친 결과를 쓰지 못했다. 되찾은 항목을 넘기지 않고 다음 로드에서 처음부터 다시 합친다.
+            unreadableRetried = false
+            return loaded?.let { Loaded(it, recovered = false) }
+        }
+        unreadableFile.delete()
         return Loaded(merged, recovered = true)
     }
 
