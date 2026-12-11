@@ -113,7 +113,7 @@ KAOMOJI_GROUPS = [
     ]),
     ("동물", "Animals", [
         "ʕ•ᴥ•ʔ", "ʕ￫ᴥ￩ʔ", "(=^･^=)", "(=^･ω･^)y＝",
-        "", "V(=^･ω･^=)v", "(･ω･)つ⊂(･ω･)", "／(≧ x ≦)＼",
+        "V(=^･ω･^=)v", "(･ω･)つ⊂(･ω･)", "／(≧ x ≦)＼",
         "(￢ω￢)", "🐾ʕ·ᴥ·ʔ",
     ]),
     ("장식·인사", "Decorations & greetings", [
@@ -129,6 +129,12 @@ SKIN_BASES = (cps((0x1F446, 0x1F450), (0x1F918, 0x1F91F), (0x1FAF0, 0x1FAF8),
                0x1F442, 0x1F443, 0x1F930, 0x1F931, 0x1F934, 0x1F935, 0x1F936,
                0x1F57A, 0x1F926, 0x1F937)
               + vs(cps(0x261D, 0x270C, 0x270D)))
+
+# 빈 항목은 런타임 글리프 필터(all {})를 통과해 빈 키가 된다.
+for _title, _title_en, _items in KAOMOJI_GROUPS:
+    _blank = [i for i, k in enumerate(_items) if not k.strip()]
+    if _blank:
+        sys.exit(f"empty kaomoji in {_title_en} at index {_blank}")
 
 def kstr(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
