@@ -14,7 +14,6 @@ class SettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         settings = KeyboardSettings(this)
         title = getString(R.string.settings_title)
-        buildUi()
     }
 
     override fun onResume() {

@@ -4,6 +4,28 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.3.21" apply false
 }
 
+// 릴리스 키스토어는 저장소 밖(~/.gradle/gradle.properties)에서 읽는다. 키보드와 ML Kit 애드온은
+// 서명 권한으로 서로 연결되므로 모든 앱 모듈을 같은 키로 서명한다. 키가 없는 환경(포크·CI)에서는
+// 디버그 서명으로 대체돼 빌드는 항상 가능하고, 두 앱도 같은 디버그 키로 맞춰진다.
+val releaseStoreFile = providers.gradleProperty("YEONFEEL_RELEASE_STORE_FILE").orNull
+subprojects {
+    pluginManager.withPlugin("com.android.application") {
+        extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
+            val releaseSigning = releaseStoreFile?.let { path ->
+                signingConfigs.create("release") {
+                    storeFile = this@subprojects.file(path)
+                    storePassword = providers.gradleProperty("YEONFEEL_RELEASE_STORE_PASSWORD").get()
+                    keyAlias = providers.gradleProperty("YEONFEEL_RELEASE_KEY_ALIAS").get()
+                    keyPassword = providers.gradleProperty("YEONFEEL_RELEASE_KEY_PASSWORD").get()
+                }
+            }
+            buildTypes.getByName("release") {
+                signingConfig = releaseSigning ?: signingConfigs.getByName("debug")
+            }
+        }
+    }
+}
+
 // 키보드는 네트워크 권한이 없어야 한다 — 네트워크가 필요한 ML Kit은 별도 애드온 앱이 맡는다.
 // 라이브러리가 병합해 오는 권한도 잡도록, 변형마다 병합된 매니페스트를 검사해 check와 assemble에 건다.
 project(":app") {

@@ -15,21 +15,7 @@ android {
         versionName = "1.0.11"
     }
 
-    // 릴리스 키스토어는 저장소 밖(~/.gradle/gradle.properties)에서 읽는다.
-    // 키가 없는 환경(포크·CI)에서는 디버그 서명으로 대체돼 빌드는 항상 가능하다.
-    val releaseStoreFile = providers.gradleProperty("YEONFEEL_RELEASE_STORE_FILE").orNull
-
-    signingConfigs {
-        if (releaseStoreFile != null) {
-            create("release") {
-                storeFile = file(releaseStoreFile)
-                storePassword = providers.gradleProperty("YEONFEEL_RELEASE_STORE_PASSWORD").get()
-                keyAlias = providers.gradleProperty("YEONFEEL_RELEASE_KEY_ALIAS").get()
-                keyPassword = providers.gradleProperty("YEONFEEL_RELEASE_KEY_PASSWORD").get()
-            }
-        }
-    }
-
+    // 릴리스 서명은 루트 build.gradle.kts에서 모든 앱 모듈에 같은 키로 건다.
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -37,11 +23,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = if (releaseStoreFile != null) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
         }
     }
 

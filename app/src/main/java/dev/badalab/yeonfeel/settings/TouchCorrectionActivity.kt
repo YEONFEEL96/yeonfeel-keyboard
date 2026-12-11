@@ -16,7 +16,6 @@ class TouchCorrectionActivity : Activity() {
         super.onCreate(savedInstanceState)
         settings = KeyboardSettings(this)
         title = getString(R.string.debug_touch_correction)
-        buildUi()
     }
 
     override fun onResume() {
@@ -32,22 +31,8 @@ class TouchCorrectionActivity : Activity() {
         val sections = mutableListOf<android.view.View>()
         this.sections = sections
         ui.masterSwitch(settings.touchCorrectionEnabled) { checked, view ->
-            if (checked && !settings.touchStatsEnabled) {
-                // 보정은 타점 수집이 재료 — 함께 켤지 확인받는다.
-                view.isChecked = false
-                ui.confirmBottom(
-                    title = getString(R.string.debug_touch_correction),
-                    message = getString(R.string.debug_touch_correction_dialog_message),
-                    confirmLabel = getString(R.string.debug_touch_correction_dialog_confirm),
-                    cancelLabel = getString(R.string.clipboard_cancel),
-                ) {
-                    settings.touchCorrectionEnabled = true
-                    settings.touchStatsEnabled = true
-                    buildUi()
-                }
-            } else {
-                settings.touchCorrectionEnabled = checked
-                SettingComponents.setSectionsEnabled(sections, checked, animate = true)
+            toggleTouchCorrection(ui, settings, checked, view, onBothEnabled = ::buildUi) { enabled ->
+                SettingComponents.setSectionsEnabled(sections, enabled, animate = true)
             }
         }
         sections.add(ui.caption(getString(R.string.debug_touch_correction_sub)))

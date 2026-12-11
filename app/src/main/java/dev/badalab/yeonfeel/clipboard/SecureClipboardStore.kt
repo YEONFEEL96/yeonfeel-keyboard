@@ -5,6 +5,7 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
+import dev.badalab.yeonfeel.writeAtomically
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -96,11 +97,8 @@ class SecureClipboardStore internal constructor(
             unreadableRetried = false
         }
         return runCatching {
-            tmpFile.writeBytes(codec.encode(entries))
-            if (!tmpFile.renameTo(file)) {
-                file.delete()
-                if (!tmpFile.renameTo(file)) error("rename failed")
-            }
+            val written = writeAtomically(file, tmpFile) { it.writeBytes(codec.encode(entries)) }
+            if (!written) error("rename failed")
             // 자기 자신이 쓴 변경을 loadIfChanged 가 되읽지 않도록 mtime 을 맞춘다.
             loadedMtime = file.lastModified()
             true

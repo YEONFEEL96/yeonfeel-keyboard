@@ -18,7 +18,6 @@ class LanguageSettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         settings = KeyboardSettings(this)
         title = getString(R.string.settings_language_section)
-        buildUi()
     }
 
     override fun onResume() {
