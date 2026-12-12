@@ -129,6 +129,20 @@ class TranslateProtocolTest {
         assertEquals(4, FailureCode.NEEDS_WIFI.code)
         assertEquals(5, FailureCode.DOWNLOADING.code)
         assertEquals(11, FailureCode.ERROR.code)
+        // 나중에 더한 값은 순서와 상관없이 다음 번호를 받는다.
+        assertEquals(12, FailureCode.ADDON_NOT_RUNNING.code)
+    }
+
+    @Test
+    fun `깨우기 리시버는 번역 서비스와 같은 애드온 패키지에 있다`() {
+        assertEquals(
+            TranslateProtocol.ADDON_PACKAGE,
+            TranslateProtocol.WAKE_RECEIVER_CLASS.substringBeforeLast('.'),
+        )
+        assertEquals(
+            TranslateProtocol.SERVICE_CLASS.substringBeforeLast('.'),
+            TranslateProtocol.WAKE_RECEIVER_CLASS.substringBeforeLast('.'),
+        )
     }
 
     @Test

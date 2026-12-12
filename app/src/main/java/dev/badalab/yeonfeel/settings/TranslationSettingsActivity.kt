@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.view.View
@@ -24,6 +25,7 @@ import dev.badalab.yeonfeel.translate.TranslationBackend
 import dev.badalab.yeonfeel.translate.TranslationEngine
 import dev.badalab.yeonfeel.translate.TranslationLanguage
 import dev.badalab.yeonfeel.translate.TranslationResult
+import dev.badalab.yeonfeel.translate.protocol.TranslateProtocol
 
 /**
  * 번역 설정: 엔진·언어 선택, 엔진별 사용 가능 상태, 번역 테스트(모델 다운로드 겸), 시스템 번역 언어 팩.
@@ -138,6 +140,16 @@ class TranslationSettingsActivity : Activity() {
             }
         }
         val engineRows = radios.values.toMutableList()
+        // 애드온이 꺼져 있고 키보드가 깨우지 못했다 — 지금 여는 방법과 계속 깨울 수 있게 하는 방법.
+        if (selected == TranslationEngine.MLKIT && engineStatus(TranslationEngine.MLKIT) == EngineStatus.ADDON_NOT_RUNNING) {
+            engineRows += ui.textRow(getString(R.string.translate_addon_open), getString(R.string.translate_addon_open_desc)) {
+                openAddon()
+            }
+            engineRows += ui.textRow(
+                getString(R.string.translate_addon_autostart),
+                getString(R.string.translate_addon_autostart_desc),
+            ) { openAddonAutoStartSettings() }
+        }
         if (geminiBlocked) {
             engineRows += ui.textRow(
                 getString(R.string.translate_gemini_retry),
@@ -204,6 +216,24 @@ class TranslationSettingsActivity : Activity() {
             confirmLabel = getString(R.string.translate_addon_dialog_confirm),
             cancelLabel = getString(R.string.clipboard_cancel),
         ) { openUrl(getString(R.string.addon_download_url)) }
+    }
+
+    /** 애드온 앱을 연다. 열면 애드온 프로세스가 떠서, 휴대폰이 다시 끌 때까지 키보드가 바인드할 수 있다. */
+    private fun openAddon() {
+        val launch = packageManager.getLaunchIntentForPackage(TranslateProtocol.ADDON_PACKAGE) ?: return
+        runCatching { startActivity(launch) }
+    }
+
+    /**
+     * 애드온의 자동 시작을 허용하는 화면을 연다. 이 화면은 제조사마다 달라 알려진 화면부터 시도하고,
+     * 없으면 애드온의 앱 정보 화면을 연다. 다른 앱의 화면이라 없거나 막혀 있을 수 있다.
+     */
+    private fun openAddonAutoStartSettings() {
+        val appInfo = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.fromParts("package", TranslateProtocol.ADDON_PACKAGE, null),
+        )
+        (AUTO_START_SCREENS.map { Intent(it) } + appInfo).firstOrNull { runCatching { startActivity(it) }.isSuccess }
     }
 
     /** 애드온이 설치돼 있고 키보드와 같은 키로 서명됐는지. 이름만 같은 앱은 설치되지 않은 것으로 본다. */
@@ -341,9 +371,13 @@ class TranslationSettingsActivity : Activity() {
                 -> R.string.translate_test_still_downloading
                 TranslationResult.Reason.BLOCKED_IN_BACKGROUND -> R.string.translate_status_blocked
                 TranslationResult.Reason.ADDON_NOT_INSTALLED -> R.string.translate_settings_addon_missing
+                TranslationResult.Reason.ADDON_NOT_RUNNING -> R.string.translate_settings_addon_not_running
                 TranslationResult.Reason.BUSY -> R.string.translate_status_busy
                 TranslationResult.Reason.TEXT_TOO_LONG -> R.string.translate_status_too_long
-                else -> R.string.translate_status_error
+                TranslationResult.Reason.ENGINE_UNAVAILABLE,
+                TranslationResult.Reason.CANCELLED,
+                TranslationResult.Reason.ERROR,
+                -> R.string.translate_status_error
             },
         )
     }
@@ -385,6 +419,12 @@ class TranslationSettingsActivity : Activity() {
         private const val TEST_DOWNLOAD_WAIT_MS = 120_000L
         private const val TEST_RETRY_MS = 3_000L
 
+        /**
+         * 제조사의 자동 시작 관리 화면. 휴대폰이 꺼진 애드온을 막을 때 여기서 애드온을 허용하면 키보드가 깨울 수 있다.
+         * vivo에서 확인했다.
+         */
+        private val AUTO_START_SCREENS = listOf("com.iqoo.secure.BGSTARTUPMANAGER")
+
         /** 설정 목록 등에 보여줄 엔진 이름. */
         fun engineName(context: Context, engine: TranslationEngine): String = context.getString(
             when (engine) {
@@ -408,6 +448,7 @@ class TranslationSettingsActivity : Activity() {
             EngineStatus.LANGUAGE_UNSUPPORTED -> R.string.translate_availability_unsupported
             EngineStatus.NOT_ON_THIS_PHONE -> R.string.translate_availability_unavailable
             EngineStatus.ADDON_NOT_INSTALLED -> R.string.translate_availability_addon_missing
+            EngineStatus.ADDON_NOT_RUNNING -> R.string.translate_availability_not_running
             EngineStatus.BLOCKED_IN_KEYBOARD -> R.string.translate_availability_blocked
             EngineStatus.UNKNOWN -> R.string.translate_availability_unknown
         }
@@ -423,6 +464,7 @@ internal enum class EngineStatus {
     LANGUAGE_UNSUPPORTED,
     NOT_ON_THIS_PHONE,
     ADDON_NOT_INSTALLED,
+    ADDON_NOT_RUNNING,
     BLOCKED_IN_KEYBOARD,
     UNKNOWN,
 }
@@ -451,6 +493,7 @@ internal fun engineStatus(
         Availability.DOWNLOADING -> EngineStatus.DOWNLOADING
         Availability.LANGUAGE_UNSUPPORTED -> EngineStatus.LANGUAGE_UNSUPPORTED
         Availability.UNAVAILABLE -> EngineStatus.NOT_ON_THIS_PHONE
+        Availability.ADDON_NOT_RUNNING -> EngineStatus.ADDON_NOT_RUNNING
         Availability.UNKNOWN -> EngineStatus.UNKNOWN
     }
 }

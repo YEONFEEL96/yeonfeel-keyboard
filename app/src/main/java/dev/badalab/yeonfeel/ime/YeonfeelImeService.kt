@@ -1457,6 +1457,7 @@ class YeonfeelImeService : InputMethodService() {
             TranslateStatus.LANGUAGE_UNSUPPORTED -> getString(R.string.translate_status_unsupported_pair)
             TranslateStatus.BLOCKED -> getString(R.string.translate_status_blocked)
             TranslateStatus.ADDON_MISSING -> getString(R.string.translate_status_addon_missing)
+            TranslateStatus.ADDON_NOT_RUNNING -> getString(R.string.translate_status_addon_not_running)
             TranslateStatus.BUSY -> getString(R.string.translate_status_busy)
             TranslateStatus.TEXT_TOO_LONG -> getString(R.string.translate_status_too_long)
             TranslateStatus.ERROR -> getString(R.string.translate_status_error)

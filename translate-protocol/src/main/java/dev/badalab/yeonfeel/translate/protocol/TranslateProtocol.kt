@@ -13,6 +13,8 @@ package dev.badalab.yeonfeel.translate.protocol
  *   모델을 받지 않고 지금 상태만 [MSG_AVAILABILITY]와 [AvailabilityResponse.encode]로 답한다.
  *   조회를 모르는 옛 애드온은 [MSG_RESULT]와 [PROTOCOL_MISMATCH]로 답하므로, 키보드는 이를
  *   [AvailabilityCode.UNKNOWN]으로 읽는다.
+ * - 깨우기: 꺼진 애드온으로의 바인드를 거절하는 휴대폰이 있다. 그때 키보드는 [WAKE_RECEIVER_CLASS]에 데이터 없는
+ *   명시적 브로드캐스트를 보내 애드온 프로세스를 띄운 뒤 다시 바인드한다. 리시버도 같은 서명 권한으로 보호한다.
  *
  * 필드를 더하는 호환 변경은 버전을 올리지 않는다(모르는 키는 무시한다). 기존 필드의 뜻이 바뀌는
  * 호환되지 않는 변경만 [PROTOCOL_VERSION]을 올리고, 받는 쪽은 [isSupportedVersion]으로 거른다.
@@ -26,6 +28,7 @@ object TranslateProtocol {
 
     const val ADDON_PACKAGE = "dev.badalab.yeonfeel.translate.mlkit"
     const val SERVICE_CLASS = "dev.badalab.yeonfeel.translate.mlkit.TranslateService"
+    const val WAKE_RECEIVER_CLASS = "dev.badalab.yeonfeel.translate.mlkit.WakeReceiver"
 
     /**
      * 요청 하나의 제한 시간. 키보드는 이 시간 안에 답이 없으면 요청을 끝내고, 애드온도 이 시간이 지나면
@@ -84,6 +87,9 @@ enum class FailureCode(val code: Int) {
     DOWNLOADING(5),
     BLOCKED_IN_BACKGROUND(6),
     ADDON_NOT_INSTALLED(7),
+
+    /** 애드온은 설치돼 있지만 꺼져 있고 깨우지 못했다. 키보드가 정하는 값이라 애드온은 보내지 않는다. */
+    ADDON_NOT_RUNNING(12),
     BUSY(8),
     TEXT_TOO_LONG(9),
     CANCELLED(10),

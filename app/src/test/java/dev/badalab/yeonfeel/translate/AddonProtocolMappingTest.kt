@@ -39,9 +39,12 @@ class AddonProtocolMappingTest {
     }
 
     @Test
-    fun `상태 값과 Availability는 이름이 같은 것끼리 1대1로 대응한다`() {
-        assertEquals(Availability.entries.map { it.name }, AvailabilityCode.entries.map { it.name })
+    fun `상태 값은 이름이 같은 Availability로 옮겨지고 키보드에서만 쓰는 값은 애드온 꺼짐뿐이다`() {
         AvailabilityCode.entries.forEach { assertEquals(it.name, it.toAvailability().name) }
+        assertEquals(
+            listOf(Availability.ADDON_NOT_RUNNING),
+            Availability.entries - AvailabilityCode.entries.map { it.toAvailability() }.toSet(),
+        )
     }
 
     @Test
@@ -65,5 +68,10 @@ class AddonProtocolMappingTest {
             TranslationResult.Reason.ERROR,
             TranslationResult.Reason.BUSY,
         ).forEach { assertEquals(it.name, Availability.UNKNOWN, Availability.fromFailure(it)) }
+    }
+
+    @Test
+    fun `깨우지 못한 애드온은 확인하지 못함이 아니라 애드온 꺼짐이다`() {
+        assertEquals(Availability.ADDON_NOT_RUNNING, Availability.fromFailure(TranslationResult.Reason.ADDON_NOT_RUNNING))
     }
 }

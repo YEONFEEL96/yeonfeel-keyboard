@@ -195,6 +195,7 @@
     <string name="translate_status_too_long">Text is too long to translate at once. Shorten or split it.</string>
     <string name="translate_status_error">Couldn\'t translate.</string>
     <string name="translate_status_addon_missing">The ML Kit add-on isn\'t installed. Install it from translation settings.</string>
+    <string name="translate_status_addon_not_running">Couldn\'t start the ML Kit add-on. Check translation settings.</string>
     <string name="translate_engine_system">System translation</string>
     <string name="translate_engine_mlkit">ML Kit</string>
     <string name="translate_engine_gemini">Gemini Nano</string>
@@ -210,6 +211,7 @@
     <string name="translate_system_settings">System translation language packs</string>
     <string name="translate_privacy_note">Translation runs on your device, and nothing you type is sent externally. The keyboard has no network access. Only the optional ML Kit add-on uses the network to download language models, and its Google ML Kit library sends usage statistics to Google.</string>
     <string name="translate_settings_addon_missing">The ML Kit add-on isn\'t installed.</string>
+    <string name="translate_settings_addon_not_running">Couldn\'t start the ML Kit add-on.</string>
     <string name="translate_availability_checking">Checking…</string>
     <string name="translate_availability_ready">Ready</string>
     <string name="translate_availability_needs_download">Needs download</string>
@@ -219,10 +221,15 @@
     <string name="translate_availability_addon_missing">Add-on not installed</string>
     <string name="translate_availability_blocked">Blocked in keyboard</string>
     <string name="translate_availability_unknown">Couldn\'t check</string>
+    <string name="translate_availability_not_running">Not running</string>
     <string name="translate_addon_download">Download the ML Kit add-on</string>
     <string name="translate_addon_dialog_title">ML Kit add-on</string>
     <string name="translate_addon_dialog_message">A separate app needed for ML Kit translation. Your browser downloads the latest version from GitHub, then you install it.</string>
     <string name="translate_addon_dialog_confirm">Download</string>
+    <string name="translate_addon_open">Open the ML Kit add-on</string>
+    <string name="translate_addon_open_desc">Opening the add-on lets you translate until the phone stops it again.</string>
+    <string name="translate_addon_autostart">Allow auto-start</string>
+    <string name="translate_addon_autostart_desc">When auto-start is allowed for the ML Kit add-on in phone settings, the keyboard starts it again whenever it is off.</string>
     <string name="translate_gemini_retry">Try Gemini Nano in the keyboard again</string>
     <string name="translate_gemini_retry_desc">Gemini Nano was blocked in the keyboard and turned off there. Clears the block record and tries again.</string>
     <string name="translate_test_needs_download">Download the required language in System translation language packs first.</string>

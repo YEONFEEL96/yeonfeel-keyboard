@@ -30,9 +30,10 @@ import dev.badalab.yeonfeel.translate.protocol.TranslateResponse
  * 애드온 서비스는 서명 권한으로 보호돼, 입력 문장은 우리가 서명한 애드온에만 건너간다.
  *
  * - 첫 요청 때 명시적 인텐트로 바인드하고 [close]에서 푼다. 연결되기 전 요청은 모아 두었다가 보낸다.
- * - 애드온이 없거나, 키보드와 다른 인증서로 서명됐거나, 바인드가 거절되면
- *   [TranslationResult.Reason.ADDON_NOT_INSTALLED]. 서명은 바인드 전과 연결 직후에 확인하고,
- *   확인되지 않은 앱에는 입력 문장을 보내지 않는다.
+ * - 애드온이 없거나 키보드와 다른 인증서로 서명됐으면 [TranslationResult.Reason.ADDON_NOT_INSTALLED].
+ *   서명은 바인드 전과 연결 직후에 확인하고, 확인되지 않은 앱에는 입력 문장을 보내지 않는다.
+ * - 설치된 애드온이 바인드를 거절하면(꺼진 애드온을 막는 휴대폰) [AddonWaker]로 깨워 다시 바인드한다.
+ *   그래도 안 되면 [TranslationResult.Reason.ADDON_NOT_RUNNING]. 이 실패는 다음 요청에서 다시 시도한다.
  * - 애드온 프로세스가 죽으면 답을 기다리던 요청은 한 번씩 [TranslationResult.Reason.ERROR]로 끝난다.
  *   시스템이 다시 연결해 주면 이후 요청은 그대로 이어진다.
  * - 응답이 오지 않는 경우는 [TimeoutBackend]가 끝낸다.
@@ -98,6 +99,12 @@ internal class AddonTranslationBackend(
     )
     private var connection: Connection? = null
     private var service: Messenger? = null
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** 깨웠는데도 바인드되지 않으면 연결을 기다리던 요청을 끝낸다. 바인드되면 연결 콜백이 요청을 보낸다. */
+    private val waker = AddonWaker(HandlerTimeoutClock(handler), ::sendWake, ::bind) { bound ->
+        if (!bound) failPending(TranslationResult.Failure(TranslationResult.Reason.ADDON_NOT_RUNNING), andWaiting = true)
+    }
 
     /** 애드온에 보내고 답을 기다리는 요청. */
     private val pending = LinkedHashMap<Int, Outgoing>()
@@ -140,14 +147,16 @@ internal class AddonTranslationBackend(
 
     private fun enqueue(outgoing: Outgoing) {
         service?.let { return send(it, outgoing) }
-        if (connection == null) {
+        if (connection == null && !waker.active) {
             // 같은 패키지 이름의 다른 앱(다른 키로 서명)에 입력 문장을 보내지 않도록 바인드 전에 서명을 확인한다.
             // 서명 권한은 애드온 서비스를 다른 앱으로부터 지킬 뿐, 애드온이 진짜인지는 보장하지 않는다.
             val trust = addonTrust(appContext)
             if (trust != AddonTrust.TRUSTED) {
                 return outgoing.fail(TranslationResult.Failure(TranslationResult.Reason.ADDON_NOT_INSTALLED, trust.detail))
             }
-            if (!bind()) return outgoing.fail(TranslationResult.Failure(TranslationResult.Reason.ADDON_NOT_INSTALLED))
+            if (!bind() && !waker.start()) {
+                return outgoing.fail(TranslationResult.Failure(TranslationResult.Reason.ADDON_NOT_RUNNING))
+            }
         }
         // 애드온이 연결되지 않은 채 오래가도 원문을 붙든 요청이 쌓이지 않게 한다 — 가장 오래된 요청부터
         // 끝낸다 (TimeoutBackend가 이미 답했다면 이 콜백은 무시된다).
@@ -158,7 +167,25 @@ internal class AddonTranslationBackend(
         waiting += outgoing
     }
 
-    /** 애드온 서비스에 바인드한다. 패키지가 없거나(바인드 false) 권한이 없으면(SecurityException) false. */
+    /**
+     * 애드온 프로세스를 띄우는 신호를 보낸다. 데이터는 담지 않고, 서명을 확인한 애드온의 리시버에만 보낸다.
+     * 한 번도 열지 않았거나 강제 중지한 애드온에도 닿도록 멈춘 패키지를 포함한다.
+     */
+    private fun sendWake(): Boolean = try {
+        appContext.sendBroadcast(
+            Intent()
+                .setComponent(ComponentName(TranslateProtocol.ADDON_PACKAGE, TranslateProtocol.WAKE_RECEIVER_CLASS))
+                .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES),
+        )
+        true
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    /**
+     * 애드온 서비스에 바인드한다. 패키지가 없거나 휴대폰이 꺼진 애드온을 막으면(바인드 false),
+     * 권한이 없으면(SecurityException) false.
+     */
     private fun bind(): Boolean {
         val intent = Intent().setComponent(ComponentName(TranslateProtocol.ADDON_PACKAGE, TranslateProtocol.SERVICE_CLASS))
         val created = Connection()
@@ -227,6 +254,8 @@ internal class AddonTranslationBackend(
 
     override fun close() {
         closed = true
+        waker.cancel()
+        handler.removeCallbacksAndMessages(null)
         pending.clear()
         waiting.clear()
         connection?.let { runCatching { appContext.unbindService(it) } }
@@ -351,6 +380,7 @@ internal fun FailureCode.toReason(): TranslationResult.Reason = when (this) {
     FailureCode.DOWNLOADING -> TranslationResult.Reason.DOWNLOADING
     FailureCode.BLOCKED_IN_BACKGROUND -> TranslationResult.Reason.BLOCKED_IN_BACKGROUND
     FailureCode.ADDON_NOT_INSTALLED -> TranslationResult.Reason.ADDON_NOT_INSTALLED
+    FailureCode.ADDON_NOT_RUNNING -> TranslationResult.Reason.ADDON_NOT_RUNNING
     FailureCode.BUSY -> TranslationResult.Reason.BUSY
     FailureCode.TEXT_TOO_LONG -> TranslationResult.Reason.TEXT_TOO_LONG
     FailureCode.CANCELLED -> TranslationResult.Reason.CANCELLED

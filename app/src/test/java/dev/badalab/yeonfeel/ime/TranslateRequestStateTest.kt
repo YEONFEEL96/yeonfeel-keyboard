@@ -80,6 +80,7 @@ class TranslateRequestStateTest {
             if (reason == TranslationResult.Reason.CANCELLED) assertNull(status) else assertTrue(status != null)
         }
         assertEquals(TranslateStatus.ADDON_MISSING, TranslateStatus.of(TranslationResult.Reason.ADDON_NOT_INSTALLED))
+        assertEquals(TranslateStatus.ADDON_NOT_RUNNING, TranslateStatus.of(TranslationResult.Reason.ADDON_NOT_RUNNING))
         assertEquals(TranslateStatus.BLOCKED, TranslateStatus.of(TranslationResult.Reason.BLOCKED_IN_BACKGROUND))
     }
 
