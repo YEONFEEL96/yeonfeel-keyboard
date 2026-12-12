@@ -11,8 +11,8 @@ android {
         applicationId = "dev.badalab.yeonfeel"
         minSdk = 23
         targetSdk = 36
-        versionCode = 23
-        versionName = "1.0.11"
+        versionCode = 24
+        versionName = "1.0.12"
     }
 
     // 릴리스 서명은 루트 build.gradle.kts에서 모든 앱 모듈에 같은 키로 건다.
