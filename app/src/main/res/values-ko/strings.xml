@@ -177,10 +177,8 @@
     <!-- 번역 -->
     <string name="toolbar_translate_desc">번역</string>
     <string name="translate_menu">번역</string>
-    <string name="translate_hint">%1$s 입력</string>
     <string name="translate_swap_desc">언어 바꾸기</string>
     <string name="translate_close_desc">번역 닫기</string>
-    <string name="translate_status_idle">번역 결과가 입력창에 바로 입력돼요. 엔터로 확정하세요.</string>
     <string name="translate_status_working">번역 중…</string>
     <string name="translate_status_downloading">언어 모델 다운로드 중…</string>
     <string name="translate_status_needs_download">번역 설정에서 언어 팩을 다운로드해 주세요.</string>

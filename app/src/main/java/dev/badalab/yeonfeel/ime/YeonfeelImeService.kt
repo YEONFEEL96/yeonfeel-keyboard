@@ -1435,10 +1435,7 @@ class YeonfeelImeService : InputMethodService() {
     }
 
     private fun refreshTranslateSource() {
-        container?.updateTranslateSource(
-            translateBuffer.text,
-            getString(R.string.translate_hint, translateSource.displayName()),
-        )
+        container?.updateTranslateSource(translateBuffer.text)
     }
 
     private fun refreshTranslatePair() {
@@ -1446,9 +1443,12 @@ class YeonfeelImeService : InputMethodService() {
     }
 
     private fun showTranslateStatus(status: TranslateStatus) {
+        // 번역 중에는 알림 줄을 그대로 둔다. 오류가 이어지는 동안 키마다 줄이 사라졌다 나타나면
+        // 키보드 높이가 계속 바뀐다. 줄은 번역이 되거나(평소 상태) 패널을 처음으로 돌릴 때 숨는다.
+        if (status == TranslateStatus.WORKING) return
         val text = when (status) {
-            TranslateStatus.IDLE -> getString(R.string.translate_status_idle)
-            TranslateStatus.WORKING -> getString(R.string.translate_status_working)
+            // 평소에는 알림 줄을 숨긴다. 번역문은 입력란에 바로 들어간다.
+            TranslateStatus.IDLE, TranslateStatus.WORKING -> ""
             TranslateStatus.DOWNLOADING -> getString(R.string.translate_status_downloading)
             TranslateStatus.NEEDS_DOWNLOAD -> getString(R.string.translate_status_needs_download)
             TranslateStatus.NEEDS_WIFI -> getString(R.string.translate_status_needs_wifi)

@@ -180,10 +180,8 @@
     <!-- 번역 -->
     <string name="toolbar_translate_desc">Translate</string>
     <string name="translate_menu">Translation</string>
-    <string name="translate_hint">Type in %1$s</string>
     <string name="translate_swap_desc">Swap languages</string>
     <string name="translate_close_desc">Close translation</string>
-    <string name="translate_status_idle">Translations appear directly in the text field. Press Enter to confirm.</string>
     <string name="translate_status_working">Translating…</string>
     <string name="translate_status_downloading">Downloading language model…</string>
     <string name="translate_status_needs_download">Download the language pack in translation settings.</string>
