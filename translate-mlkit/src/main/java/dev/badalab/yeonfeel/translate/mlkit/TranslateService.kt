@@ -10,6 +10,7 @@ import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
 import android.os.SystemClock
+import dev.badalab.yeonfeel.translate.protocol.AvailabilityCode
 import dev.badalab.yeonfeel.translate.protocol.AvailabilityRequest
 import dev.badalab.yeonfeel.translate.protocol.AvailabilityResponse
 import dev.badalab.yeonfeel.translate.protocol.BundleFields
@@ -68,29 +69,11 @@ class TranslateService : Service() {
             is TranslateRequest.Decoded.Invalid -> return reply(replyTo, requestId, decoded.response)
             is TranslateRequest.Decoded.Valid -> decoded.request
         }
-        // 키보드는 입력할 때마다 요청하지만 결과를 기다리는 요청은 몇 개뿐이다 — 멈춘 라이브러리 호출이
-        // 쌓여 메모리를 잡아먹지 않도록 동시 요청 수를 제한한다.
-        if (inFlight >= MAX_IN_FLIGHT) {
-            return reply(replyTo, requestId, TranslateResponse.Failure(FailureCode.BUSY))
-        }
-        inFlight++
+        val timeout: TranslateResponse = TranslateResponse.Failure(FailureCode.ERROR, "timeout")
+        val finish = slot(TranslateProtocol.REQUEST_TIMEOUT_MS, timeout) {
+            reply(replyTo, requestId, it)
+        } ?: return reply(replyTo, requestId, TranslateResponse.Failure(FailureCode.BUSY))
         val translator = engine ?: MlKitEngine(this).also { engine = it }
-        var answered = false
-        val token = Any()
-        val finish = { response: TranslateResponse ->
-            if (!answered) {
-                answered = true
-                inFlight--
-                handler.removeCallbacksAndMessages(token)
-                reply(replyTo, requestId, response)
-            }
-        }
-        // 라이브러리 호출이 끝나지 않아도 자리를 비우고 한 번은 답한다.
-        handler.postAtTime(
-            { finish(TranslateResponse.Failure(FailureCode.ERROR, "timeout")) },
-            token,
-            SystemClock.uptimeMillis() + TranslateProtocol.REQUEST_TIMEOUT_MS,
-        )
         translator.translate(request.text, request.source, request.target, request.allowMeteredDownload, finish)
     }
 
@@ -100,10 +83,35 @@ class TranslateService : Service() {
             is AvailabilityRequest.Decoded.Invalid -> return replyAvailability(replyTo, requestId, decoded.response)
             is AvailabilityRequest.Decoded.Valid -> decoded.request
         }
+        val unknown = AvailabilityResponse(AvailabilityCode.UNKNOWN)
+        val finish = slot(CHECK_TIMEOUT_MS, unknown) { replyAvailability(replyTo, requestId, it) }
+            ?: return replyAvailability(replyTo, requestId, unknown)
         val translator = engine ?: MlKitEngine(this).also { engine = it }
-        translator.checkAvailability(request.source, request.target) { code ->
-            replyAvailability(replyTo, requestId, AvailabilityResponse(code))
+        translator.checkAvailability(request.source, request.target) { code -> finish(AvailabilityResponse(code)) }
+    }
+
+    /**
+     * 요청 하나의 자리를 잡고, 답하는 함수를 돌려준다. 그 함수는 처음 한 번만 [answer]를 부르고, [timeoutMs]가
+     * 지나도록 답이 없으면 [timeoutAnswer]로 대신 답한다. 라이브러리 호출이 끝나지 않아도 자리는 비워진다.
+     *
+     * 키보드는 입력할 때마다 요청하지만 결과를 기다리는 요청은 몇 개뿐이다 — 멈춘 라이브러리 호출이 쌓여
+     * 메모리를 잡아먹지 않도록 동시 요청 수를 [MAX_IN_FLIGHT]로 제한한다. 자리가 없으면 null.
+     */
+    private fun <T> slot(timeoutMs: Long, timeoutAnswer: T, answer: (T) -> Unit): ((T) -> Unit)? {
+        if (inFlight >= MAX_IN_FLIGHT) return null
+        inFlight++
+        var answered = false
+        val token = Any()
+        val finish: (T) -> Unit = { result ->
+            if (!answered) {
+                answered = true
+                inFlight--
+                handler.removeCallbacksAndMessages(token)
+                answer(result)
+            }
         }
+        handler.postAtTime({ finish(timeoutAnswer) }, token, SystemClock.uptimeMillis() + timeoutMs)
+        return finish
     }
 
     private fun reply(replyTo: Messenger, requestId: Int, response: TranslateResponse) =
@@ -126,5 +134,8 @@ class TranslateService : Service() {
 
     private companion object {
         const val MAX_IN_FLIGHT = 16
+
+        /** 상태 조회의 제한 시간. 조회는 모델 파일만 확인하므로 번역보다 훨씬 짧게 잡는다. */
+        const val CHECK_TIMEOUT_MS = 10_000L
     }
 }

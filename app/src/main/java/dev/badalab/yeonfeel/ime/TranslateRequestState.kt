@@ -87,6 +87,9 @@ enum class TranslateStatus {
     LANGUAGE_UNSUPPORTED,
     BLOCKED,
     ADDON_MISSING,
+
+    /** 애드온이 꺼져 있고 깨우지 못했다. 사용자가 애드온을 열면 되므로 엔진을 흐리게 하거나 기억하지 않는다. */
+    ADDON_NOT_RUNNING,
     BUSY,
     TEXT_TOO_LONG,
     ERROR,
@@ -115,6 +118,7 @@ enum class TranslateStatus {
             TranslationResult.Reason.DOWNLOADING -> DOWNLOADING
             TranslationResult.Reason.BLOCKED_IN_BACKGROUND -> BLOCKED
             TranslationResult.Reason.ADDON_NOT_INSTALLED -> ADDON_MISSING
+            TranslationResult.Reason.ADDON_NOT_RUNNING -> ADDON_NOT_RUNNING
             TranslationResult.Reason.BUSY -> BUSY
             TranslationResult.Reason.TEXT_TOO_LONG -> TEXT_TOO_LONG
             TranslationResult.Reason.ERROR -> ERROR

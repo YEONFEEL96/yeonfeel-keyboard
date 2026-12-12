@@ -36,6 +36,12 @@
             android:exported="true"
             android:permission="dev.badalab.yeonfeel.permission.TRANSLATE" />
 
+        <!-- 키보드가 꺼진 애드온을 깨울 때 보내는 신호. 번역 서비스와 같은 서명 권한으로 보호한다. -->
+        <receiver
+            android:name=".WakeReceiver"
+            android:exported="true"
+            android:permission="dev.badalab.yeonfeel.permission.TRANSLATE" />
+
         <!-- ML Kit은 앱 시작 때 스스로 초기화한다. 번역 서비스·모델 화면에서 처음 쓸 때 초기화한다. -->
         <provider
             android:name="com.google.mlkit.common.internal.MlKitInitProvider"

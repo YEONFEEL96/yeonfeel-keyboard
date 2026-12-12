@@ -43,6 +43,7 @@ class TranslationSettingsLogicTest {
             Availability.DOWNLOADING to EngineStatus.DOWNLOADING,
             Availability.LANGUAGE_UNSUPPORTED to EngineStatus.LANGUAGE_UNSUPPORTED,
             Availability.UNAVAILABLE to EngineStatus.NOT_ON_THIS_PHONE,
+            Availability.ADDON_NOT_RUNNING to EngineStatus.ADDON_NOT_RUNNING,
             Availability.UNKNOWN to EngineStatus.UNKNOWN,
         )
         assertEquals(Availability.entries.toSet(), expected.keys)
@@ -59,6 +60,15 @@ class TranslationSettingsLogicTest {
             status(TranslationEngine.MLKIT, Availability.UNKNOWN, addonInstalled = false),
         )
         assertEquals(EngineStatus.UNKNOWN, status(TranslationEngine.MLKIT, Availability.UNKNOWN, addonInstalled = true))
+        // 꺼져 있다는 답은 애드온이 설치돼 있을 때만 의미가 있다.
+        assertEquals(
+            EngineStatus.ADDON_NOT_RUNNING,
+            status(TranslationEngine.MLKIT, Availability.ADDON_NOT_RUNNING, addonInstalled = true),
+        )
+        assertEquals(
+            EngineStatus.ADDON_NOT_INSTALLED,
+            status(TranslationEngine.MLKIT, Availability.ADDON_NOT_RUNNING, addonInstalled = false),
+        )
         // 애드온 설치 여부는 ML Kit에만 쓰인다.
         assertEquals(EngineStatus.READY, status(TranslationEngine.SYSTEM, Availability.READY, addonInstalled = false))
     }

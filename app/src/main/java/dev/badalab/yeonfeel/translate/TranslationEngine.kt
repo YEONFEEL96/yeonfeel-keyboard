@@ -88,6 +88,9 @@ sealed interface TranslationResult {
         /** 엔진을 제공하는 애드온 앱(ML Kit)이 설치돼 있지 않다. */
         ADDON_NOT_INSTALLED,
 
+        /** 애드온 앱은 설치돼 있지만 꺼져 있고, 휴대폰이 깨우지 못하게 했다. 애드온을 열면 다시 된다. */
+        ADDON_NOT_RUNNING,
+
         /** 사용량 한도·동시 요청 제한에 걸렸다. */
         BUSY,
 
@@ -155,7 +158,7 @@ interface TranslationBackend {
                 } else {
                     UnavailableBackend()
                 }
-            // 애드온 앱에 바인드해 번역한다. 애드온이 없으면 '애드온 없음'으로 답하고,
+            // 애드온 앱에 바인드해 번역한다. 애드온이 없으면 '애드온 없음', 꺼져 있고 깨우지 못하면 '애드온 꺼짐'으로 답하고,
             // 애드온이 멈춰 답이 오지 않아도 [TimeoutBackend]가 콜백을 한 번 보장한다.
             TranslationEngine.MLKIT ->
                 TimeoutBackend(AddonTranslationBackend(context, allowMeteredDownload), TranslateProtocol.REQUEST_TIMEOUT_MS)
