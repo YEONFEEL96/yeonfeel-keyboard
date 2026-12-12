@@ -97,6 +97,7 @@ class KeyboardContainerView(
     private var translateSourceView: TextView? = null
     private var translateStatusView: TextView? = null
     private var translatePairView: TextView? = null
+    private var translateMessageRow: View? = null
 
     /** 비밀번호·학습 거부 입력란에서는 번역 버튼을 숨긴다. */
     private var translateButtonVisible = true
@@ -490,6 +491,7 @@ class KeyboardContainerView(
         translateSourceView = null
         translateStatusView = null
         translatePairView = null
+        translateMessageRow = null
         if (translateOpen) {
             translateOpen = false
             callbacks.onTranslatePanelStateChanged(false)
@@ -1247,28 +1249,26 @@ class KeyboardContainerView(
         showKeyboard()
         if (wasOpen) return
         translateOpen = true
-        attachHeader(buildTranslateHeader(), gapBelow = true, heightDp = TRANSLATE_SOURCE_ROW_DP + TRANSLATE_STATUS_ROW_DP)
+        // 알림 줄이 보였다 사라졌다 하므로 높이를 내용에 맞춘다.
+        attachHeader(buildTranslateHeader(), gapBelow = true, heightDp = null)
         fadeIn(clipboardHeader)
         callbacks.onTranslatePanelStateChanged(true)
     }
 
-    /** 원문 줄: 비어 있으면 [hint]를 흐리게 보여준다. 긴 원문은 끝부분이 보이게 앞을 줄인다. */
-    fun updateTranslateSource(text: String, hint: String) {
-        val view = translateSourceView ?: return
-        if (text.isEmpty()) {
-            view.text = hint
-            view.setTextColor(theme.subText)
-        } else {
-            view.text = text
-            view.setTextColor(theme.text)
-        }
+    /** 언어 쌍 칩 옆의 원문. 긴 원문은 방금 친 끝부분이 보이게 앞을 줄인다. */
+    fun updateTranslateSource(text: String) {
+        translateSourceView?.text = text
     }
 
-    /** 상태 줄. [emphasized]면(오류·안내) 본문 색으로 눈에 띄게 한다. */
+    /**
+     * 원문 줄 아래의 알림 줄. 오류나 다운로드처럼 알릴 것이 있을 때만 보이고, [text]가 비면 숨긴다.
+     * [emphasized]면(오류) 본문 색으로 눈에 띄게 한다.
+     */
     fun updateTranslateStatus(text: String, emphasized: Boolean) {
         val view = translateStatusView ?: return
         view.text = text
         view.setTextColor(if (emphasized) theme.text else theme.subText)
+        translateMessageRow?.visibility = if (text.isEmpty()) GONE else VISIBLE
     }
 
     /** 언어 쌍 칩 ("한국어 → 영어"). */
@@ -1276,6 +1276,7 @@ class KeyboardContainerView(
         translatePairView?.text = label
     }
 
+    /** 번역 패널 머리: [언어 쌍 칩] 원문 … X 한 줄과, 알릴 것이 있을 때만 보이는 알림 줄. */
     private fun buildTranslateHeader(): View {
         val column = LinearLayout(context).apply {
             orientation = VERTICAL
@@ -1284,16 +1285,26 @@ class KeyboardContainerView(
         val sourceRow = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, dp(4), 0)
+            setPadding(dp(8), 0, dp(4), 0)
         }
-        sourceRow.addView(
-            android.widget.ImageView(context).apply {
-                setImageResource(R.drawable.ic_toolbar_translate)
-                imageTintList = android.content.res.ColorStateList.valueOf(theme.subText)
-                layoutParams = LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(10) }
-            },
-        )
+        translatePairView = TextView(context).apply {
+            setTextColor(theme.text)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            maxLines = 1
+            contentDescription = context.getString(R.string.translate_swap_desc)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(theme.key)
+            }
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+            setOnClickListener { callbacks.onTranslateSwap() }
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = dp(10)
+            }
+        }
+        sourceRow.addView(translatePairView)
         translateSourceView = TextView(context).apply {
+            setTextColor(theme.text)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             // 긴 원문은 방금 친 끝부분이 보여야 하므로 앞쪽을 줄인다.
             isSingleLine = true
@@ -1314,36 +1325,22 @@ class KeyboardContainerView(
         )
         column.addView(sourceRow, LayoutParams(LayoutParams.MATCH_PARENT, dp(TRANSLATE_SOURCE_ROW_DP)))
 
-        val statusRow = LinearLayout(context).apply {
+        val messageRow = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(blendColor(theme.specialKey, theme.background, 0.5f))
-            setPadding(dp(8), 0, dp(12), 0)
+            setPadding(dp(12), 0, dp(12), 0)
+            visibility = GONE
         }
-        translatePairView = TextView(context).apply {
-            setTextColor(theme.text)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            maxLines = 1
-            contentDescription = context.getString(R.string.translate_swap_desc)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
-                setColor(theme.key)
-            }
-            setPadding(dp(12), dp(5), dp(12), dp(5))
-            setOnClickListener { callbacks.onTranslateSwap() }
-            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = dp(10)
-            }
-        }
-        statusRow.addView(translatePairView)
         translateStatusView = TextView(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         }
-        statusRow.addView(translateStatusView)
-        column.addView(statusRow, LayoutParams(LayoutParams.MATCH_PARENT, dp(TRANSLATE_STATUS_ROW_DP)))
+        messageRow.addView(translateStatusView)
+        translateMessageRow = messageRow
+        column.addView(messageRow, LayoutParams(LayoutParams.MATCH_PARENT, dp(TRANSLATE_STATUS_ROW_DP)))
         return column
     }
 
@@ -1495,7 +1492,8 @@ class KeyboardContainerView(
         return bar
     }
 
-    private fun attachHeader(header: View, gapBelow: Boolean = true, heightDp: Int = 44) {
+    /** [heightDp]가 null이면 높이를 내용에 맞춘다. */
+    private fun attachHeader(header: View, gapBelow: Boolean = true, heightDp: Int? = 44) {
         hideCopiedText()
         hideCorrectionRevert()
         toolbar.visibility = GONE
@@ -1505,7 +1503,7 @@ class KeyboardContainerView(
         addView(
             header,
             0,
-            LayoutParams(LayoutParams.MATCH_PARENT, dp(heightDp)).apply {
+            LayoutParams(LayoutParams.MATCH_PARENT, heightDp?.let { dp(it) } ?: LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = if (gapBelow) dp(6) else 0
             },
         )
